@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SerwisEksportu.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projekt-backend</a> &gt; <a href="index.source.html" class="el_package">com.example.servicedesk.serwis</a> &gt; <span class="el_source">SerwisEksportu.java</span></div><h1>SerwisEksportu.java</h1><pre class="source lang-java linenums">package com.example.servicedesk.serwis;
+
+
+import com.example.servicedesk.modele.IloscPozycji;
+import com.example.servicedesk.modele.RaportSerwisowy;
+import com.example.servicedesk.modele.ZgloszenieSerwisowe;
+import com.example.servicedesk.modele.Pracownik;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Function;
+
+/**
+ * Buduje czytelne raporty tekstowe i zapisuje je do pliku wybranego przez użytkownika.
+ * Budowanie tekstu i zapis pliku to osobne metody:
+ * część tekstowa jest łatwa do przetestowania, część plikowa to jedna linia.
+ */
+<span class="fc" id="L26">public class SerwisEksportu {</span>
+<span class="fc" id="L27">    private static final DateTimeFormatter FORMAT_DATY = DateTimeFormatter.ofPattern(&quot;EEE dd.MM.yyyy&quot;);</span>
+<span class="fc" id="L28">    private static final String LINIA = &quot;-&quot;.repeat(50);</span>
+
+    /**
+     * Cała historia jednego zgłoszenia: szczegóły, przydzielone pozycje i - jeśli istnieje - raport.
+     * nazwaPozycji zamienia id pozycji na nazwę (wywołujący zna magazyn, ta klasa nie).
+     */
+    public String raportZgloszenia(ZgloszenieSerwisowe r, Pracownik wykonawca, Function&lt;Integer, String&gt; nazwaPozycji) {
+<span class="fc" id="L35">        StringBuilder sb = new StringBuilder();</span>
+<span class="fc" id="L36">        sb.append(&quot;ZGŁOSZENIE SERWISOWE nr &quot;).append(r.getId()).append('\n').append(LINIA).append('\n');</span>
+<span class="fc" id="L37">        sb.append(&quot;Typ:         &quot;).append(r.getTyp()).append('\n');</span>
+<span class="fc" id="L38">        sb.append(&quot;Status:      &quot;).append(r.getStatus()).append('\n');</span>
+<span class="fc" id="L39">        sb.append(&quot;Klient:      &quot;).append(r.getNazwaKlienta()).append('\n');</span>
+<span class="fc" id="L40">        sb.append(&quot;Adres:       &quot;).append(r.getAdres()).append('\n');</span>
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">        sb.append(&quot;Telefon:     &quot;).append(r.getTelefon().isEmpty() ? &quot;-&quot; : r.getTelefon()).append('\n');</span>
+<span class="fc" id="L42">        sb.append(&quot;Sprzęt:      &quot;).append(r.getSprzet()).append('\n');</span>
+<span class="fc" id="L43">        sb.append(&quot;Utworzono:   &quot;).append(r.getDataUtworzenia()).append('\n');</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        sb.append(&quot;Technik:     &quot;).append(wykonawca == null ? &quot;-&quot; : wykonawca.nazwa()).append('\n');</span>
+<span class="fc" id="L45">        sb.append(&quot;Termin:      &quot;).append(r.getPlanowanaDate()</span>
+<span class="fc" id="L46">                .map(d -&gt; d.format(FORMAT_DATY) + &quot;, &quot; + r.getPlanowaneGodziny() + &quot; h&quot;).orElse(&quot;-&quot;)).append('\n');</span>
+<span class="fc" id="L47">        sb.append(&quot;Pozycje:     &quot;).append(liniaPozycji(r.getPrzydzielonePozycje(), nazwaPozycji)).append('\n');</span>
+<span class="fc" id="L48">        sb.append('\n').append(&quot;Opis:&quot;).append('\n').append(r.getOpis()).append('\n');</span>
+
+<span class="fc" id="L50">        sb.append('\n').append(&quot;RAPORT SERWISOWY&quot;).append('\n').append(LINIA).append('\n');</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        if (r.getRaport().isEmpty()) {</span>
+<span class="fc" id="L52">            sb.append(&quot;Brak raportu.\n&quot;);</span>
+        } else {
+<span class="fc" id="L54">            RaportSerwisowy raport = r.getRaport().get();</span>
+<span class="fc" id="L55">            sb.append(&quot;Sporządzono: &quot;).append(raport.dataRaportu()).append('\n');</span>
+<span class="fc" id="L56">            sb.append(&quot;Rezultat:    &quot;).append(raport.rezultat()).append('\n');</span>
+<span class="fc" id="L57">            sb.append(&quot;Czas pracy:  &quot;).append(raport.przepracowaneGodziny()).append(&quot; h\n&quot;);</span>
+<span class="fc" id="L58">            sb.append(&quot;Użyte:       &quot;).append(liniaPozycji(raport.uzytePozycje(), nazwaPozycji)).append('\n');</span>
+<span class="fc" id="L59">            sb.append('\n').append(&quot;Wykonane prace:&quot;).append('\n').append(raport.wykonanePrace()).append('\n');</span>
+        }
+<span class="fc" id="L61">        return sb.toString();</span>
+    }
+
+    public String raportHarmonogramu(Pracownik pracownik, List&lt;ZgloszenieSerwisowe&gt; harmonogram) {
+        // TreeMap = klucze posortowane -&gt; dni wychodzą w kolejności kalendarzowej
+<span class="fc" id="L66">        Map&lt;LocalDate, List&lt;ZgloszenieSerwisowe&gt;&gt; wgDni = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        for (ZgloszenieSerwisowe r : harmonogram) {</span>
+<span class="pc bpc" id="L68" title="1 of 4 branches missed.">            if (r.getStatus().czyOtwarte() &amp;&amp; r.getPlanowanaDate().isPresent()) {</span>
+<span class="fc" id="L69">                wgDni.computeIfAbsent(r.getPlanowanaDate().get(), d -&gt; new ArrayList&lt;&gt;()).add(r);</span>
+            }
+<span class="fc" id="L71">        }</span>
+<span class="fc" id="L72">        StringBuilder sb = new StringBuilder();</span>
+<span class="fc" id="L73">        sb.append(&quot;HARMONOGRAM PRACY: &quot;).append(pracownik.nazwa()).append('\n').append(LINIA).append('\n');</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">        if (wgDni.isEmpty()) {</span>
+<span class="nc" id="L75">            sb.append(&quot;Brak zaplanowanych otwartych zgłoszeń.\n&quot;);</span>
+        }
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        for (Map.Entry&lt;LocalDate, List&lt;ZgloszenieSerwisowe&gt;&gt; dzien : wgDni.entrySet()) {</span>
+<span class="fc" id="L78">            int suma = dzien.getValue().stream().mapToInt(ZgloszenieSerwisowe::getPlanowaneGodziny).sum();</span>
+<span class="fc" id="L79">            sb.append('\n').append(dzien.getKey().format(FORMAT_DATY)).append(&quot;  (&quot;).append(suma).append(&quot; h)\n&quot;);</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            for (ZgloszenieSerwisowe r : dzien.getValue()) {</span>
+<span class="fc" id="L81">                sb.append(String.format(&quot;  #%-4d %-12s %2d h  %s, %s%n&quot;,</span>
+<span class="fc" id="L82">                        r.getId(), r.getTyp(), r.getPlanowaneGodziny(), r.getNazwaKlienta(), r.getAdres()));</span>
+<span class="fc" id="L83">            }</span>
+<span class="fc" id="L84">        }</span>
+<span class="fc" id="L85">        return sb.toString();</span>
+    }
+
+    public void zapiszDoPliku(String tekst, Path plik) throws IOException {
+<span class="fc" id="L89">        Files.writeString(plik, tekst, StandardCharsets.UTF_8);</span>
+<span class="fc" id="L90">    }</span>
+
+    private String liniaPozycji(List&lt;IloscPozycji&gt; pozycje, Function&lt;Integer, String&gt; nazwaPozycji) {
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (pozycje.isEmpty()) {</span>
+<span class="fc" id="L94">            return &quot;-&quot;;</span>
+        }
+<span class="fc" id="L96">        List&lt;String&gt; czesci = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        for (IloscPozycji q : pozycje) {</span>
+<span class="fc" id="L98">            czesci.add(nazwaPozycji.apply(q.pozycjaId()) + &quot; x &quot; + q.ilosc());</span>
+<span class="fc" id="L99">        }</span>
+<span class="fc" id="L100">        return String.join(&quot;, &quot;, czesci);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

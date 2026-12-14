@@ -1,0 +1,14 @@
+com/example/servicedesk/serwis/T04_RegulyBiznesoweTest.class
+com/example/servicedesk/serwis/T01_PodstawyTest.class
+com/example/servicedesk/serwis/T07_ZegarTest.class
+com/example/servicedesk/serwis/T08_WlasnosciHaslaTest.class
+com/example/servicedesk/serwis/T12_NiefunkcjonalneTest.class
+com/example/servicedesk/serwis/R_BledyZPrzegladuTest.class
+com/example/servicedesk/serwis/T02_WartosciGraniczneTest.class
+com/example/servicedesk/repozytorium/T08_WlasnosciCsvTest.class
+com/example/servicedesk/serwis/SrodowiskoTestowe.class
+com/example/servicedesk/serwis/T03_NegatywneTest.class
+com/example/servicedesk/serwis/T10_KontaTest.class
+com/example/servicedesk/serwis/T11_ScenariuszeBddTest.class
+com/example/servicedesk/serwis/T09_TrwaloscDanychTest.class
+com/example/servicedesk/serwis/T06_AtrapyIEksportTest.class

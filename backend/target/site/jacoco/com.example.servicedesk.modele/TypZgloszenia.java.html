@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TypZgloszenia.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projekt-backend</a> &gt; <a href="index.source.html" class="el_package">com.example.servicedesk.modele</a> &gt; <span class="el_source">TypZgloszenia.java</span></div><h1>TypZgloszenia.java</h1><pre class="source lang-java linenums">package com.example.servicedesk.modele;
+
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Typ zgłoszenia jest przypisywany przez dyspozytora po rozmowie z klientem
+ * Każdy typ wymaga użycia innych rzeczy z magazynu:
+ *   AWARIA       -&gt; mierniki, części zamienne
+ *   DIAGNOSTYKA  -&gt; mierniki
+ *   KONSERWACJA  -&gt; mierniki, materiały eksploatacyjne
+ * Reguła jest TUTAJ, obok typów, więc jest jedno miejsce do zmiany.
+ */
+
+<span class="fc" id="L16">public enum TypZgloszenia {</span>
+<span class="fc" id="L17">    AWARIA(&quot;Awaria&quot;, EnumSet.of(KategoriaPozycji.MIERNIK, KategoriaPozycji.CZESC_ZAMIENNA)),</span>
+<span class="fc" id="L18">    DIAGNOSTYKA(&quot;Diagnostyka&quot;, EnumSet.of(KategoriaPozycji.MIERNIK)),</span>
+<span class="fc" id="L19">    KONSERWACJA(&quot;Konserwacja&quot;, EnumSet.of(KategoriaPozycji.MIERNIK, KategoriaPozycji.MATERIAL_EKSPLOATACYJNY));</span>
+
+    private final String etykieta;
+    private final Set&lt;KategoriaPozycji&gt; przypisaneKategoriePozycji; // Chodzi o to jakie kategorie rzeczy magazynowych są przypisane danemu typowi zgłoszenia
+
+<span class="fc" id="L24">    TypZgloszenia(String etykieta, Set&lt;KategoriaPozycji&gt; przypisaneKategoriePozycji) {</span>
+<span class="fc" id="L25">        this.etykieta = etykieta;</span>
+<span class="fc" id="L26">        this.przypisaneKategoriePozycji = przypisaneKategoriePozycji;</span>
+<span class="fc" id="L27">    }</span>
+
+    public boolean czyTaKategoriaPozycjiJestOK(KategoriaPozycji kategoriaPozycji) {
+<span class="fc" id="L30">        return przypisaneKategoriePozycji.contains(kategoriaPozycji);</span>
+    }
+
+    /** Do komunikatów i podpowiedzi w interfejsie, np. &quot;Miernik, Część zamienna&quot;. */
+    public String opiszPozycje() {
+<span class="fc" id="L35">        return przypisaneKategoriePozycji.stream().map(KategoriaPozycji::toString).collect(Collectors.joining(&quot;, &quot;));</span>
+    }
+
+    /** Nadpisane pod UI (ComboBox, tabela, itd.) */
+    @Override
+    public String toString() {
+<span class="fc" id="L41">        return etykieta;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

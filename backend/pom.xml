@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+
+    <parent>
+        <groupId>com.example</groupId>
+        <artifactId>projekt</artifactId>
+        <version>1.0-SNAPSHOT</version>
+    </parent>
+
+    <!-- Backend, czyli: modele + pliki + logika biznesowa + logowanie. -->
+
+    <artifactId>servicedesk-backend</artifactId>
+    <name>projekt-backend</name>
+
+    <properties>
+        <!-- pusta domyślnie; profil "pokrycie" (JaCoCo) wpisuje tu swojego agenta -->
+        <argLine></argLine>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+        </dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!--
+                        Testy uruchamiamy na classpath, a nie na module path, bo testy leżą w tych samych pakietach co kod 
+                        (dostęp do konstruktorów package-private, np. ServiceDesk), a na module path wymagałoby to ręcznych
+                        opcji patch-module / add-reads. module-info.java nadal obowiązuje przy budowie aplikacji.
+                    -->
+                    <useModulePath>false</useModulePath>
+                    
+                    <argLine>@{argLine} -Dfile.encoding=UTF-8</argLine>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!--
+            Pokrycie kodu testami (JaCoCo): mvn -pl backend verify -Ppokrycie
+            Raport HTML: backend/target/site/jacoco/index.html
+            Osobny profil, bo JaCoCo musi znać wersję bajtkodu (przy bardzo nowym JDK może wymagać nowszej wersji wtyczki); zwykłe "mvn test" działa wtedy dalej.
+        -->
+        <profile>
+            <id>pokrycie</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>przygotuj-agenta</id>
+                                <goals><goal>prepare-agent</goal></goals>
+                            </execution>
+                            <execution>
+                                <id>raport</id>
+                                <phase>verify</phase>
+                                <goals><goal>report</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>

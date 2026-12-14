@@ -1,0 +1,70 @@
+/* One accent colour, calm greys. Keep styling here, not in Java code. */
+.root {
+    -fx-font-size: 13px;
+    -fx-base: #f4f5f7;
+    -fx-accent: #2f6fde;
+    -fx-focus-color: #2f6fde;
+}
+
+.side-panel {
+    -fx-padding: 12;
+    -fx-background-color: white;
+    -fx-background-radius: 6;
+    -fx-border-color: #dde1e6;
+    -fx-border-radius: 6;
+}
+
+.side-panel > .label:first-child {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.bottom-bar {
+    -fx-padding: 10;
+    -fx-background-color: white;
+    -fx-background-radius: 6;
+    -fx-border-color: #dde1e6;
+    -fx-border-radius: 6;
+}
+
+.button {
+    -fx-background-color: #2f6fde;
+    -fx-text-fill: white;
+    -fx-background-radius: 4;
+    -fx-cursor: hand;
+}
+
+.button:hover { -fx-background-color: #2559b8; }
+.button.danger { -fx-background-color: #c9372c; }
+
+/* less important buttons: "Log out", "No staff" */
+.button.secondary       { -fx-background-color: #e4e7eb; -fx-text-fill: #333333; }
+.button.secondary:hover { -fx-background-color: #d3d8de; }
+
+/* row colours by request status (set in RequestsView row factory) */
+.table-row-cell.status-new         { -fx-background-color: #fff4e0; }
+.table-row-cell.status-assigned    { -fx-background-color: #e8f0fe; }
+.table-row-cell.status-in_progress { -fx-background-color: #e6f4ea; }
+.table-row-cell.status-done        { -fx-background-color: #f1f1f1; }
+.table-row-cell.status-done .text  { -fx-fill: #888888; }
+.table-row-cell:selected           { -fx-background-color: -fx-accent; }
+.table-row-cell:selected .text     { -fx-fill: white; }
+
+/* ---------- login ---------- */
+.login-card {
+    -fx-padding: 24;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.12), 16, 0, 0, 4);
+}
+
+.hint { -fx-text-fill: #666666; }
+
+/* bar above the tabs: "Logged in as ...", Change password, Log out */
+.top-bar {
+    -fx-background-color: white;
+    -fx-border-color: transparent transparent #dde1e6 transparent;
+}
+
+.view-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}

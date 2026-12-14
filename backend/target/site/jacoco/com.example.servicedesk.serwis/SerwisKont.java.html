@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SerwisKont.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projekt-backend</a> &gt; <a href="index.source.html" class="el_package">com.example.servicedesk.serwis</a> &gt; <span class="el_source">SerwisKont.java</span></div><h1>SerwisKont.java</h1><pre class="source lang-java linenums">package com.example.servicedesk.serwis;
+
+
+import com.example.servicedesk.modele.Rola;
+import com.example.servicedesk.modele.Pracownik;
+import com.example.servicedesk.modele.KontoUzytkownika;
+import com.example.servicedesk.repozytorium.RepozytoriumUzytkownikow;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * UI wywołuje metodę, a jeśli coś jest nie tak to wraca ValidationException.
+ *
+ * Reguły:
+ *  1. przy pierwszym uruchomieniu nie ma kont -&gt; pierwsze musi być ADMINISTRATOREM,
+ *  2. nazwy użytkowników są unikalne (bez rozróżniania wielkości liter),
+ *  3. hasło: co najmniej 12 znaków, wpisane dwa razy tak samo,
+ *  4. TECHNIK i DYSPOZYTOR są powiązani z dokładnie jednym pracownikiem (jedno konto na osobę),
+ *  5. nikt nie może usunąć własnego konta -&gt; zawsze zostaje co najmniej jeden administrator,
+ *  6. konta technika z niezakończoną pracą nie można usunąć -&gt; praca nie miałaby właściciela.
+ */
+public class SerwisKont {
+    public static final int MIN_DLUGOSC_HASLA = 12;
+    private static final String BLEDNY_LOGIN = &quot;Błędna nazwa użytkownika lub hasło.&quot;;
+
+    private final RepozytoriumUzytkownikow repoUzytkownikow;
+    private final ServiceDesk biuro;   // aby sprawdzić, czy powiązany pracownik naprawdę istnieje
+    private final List&lt;KontoUzytkownika&gt; konta;
+
+<span class="fc" id="L35">    SerwisKont(RepozytoriumUzytkownikow repoUzytkownikow, ServiceDesk biuro) throws IOException {</span>
+<span class="fc" id="L36">        this.repoUzytkownikow = repoUzytkownikow;</span>
+<span class="fc" id="L37">        this.biuro = biuro;</span>
+<span class="fc" id="L38">        this.konta = new ArrayList&lt;&gt;(repoUzytkownikow.wczytajWszystko());</span>
+<span class="fc" id="L39">    }</span>
+
+    // ===================== logowanie =====================
+
+    /** true = nikt nie może się jeszcze zalogować, aplikacja musi poprosić o pierwszego administratora. */
+    public boolean wymagaPierwszegoAdministratora() {
+<span class="fc" id="L45">        return konta.isEmpty();</span>
+    }
+
+    public KontoUzytkownika utworzPierwszegoAdministratora(String nazwaUzytkownika, String haslo, String repeat) throws ValidationException {
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (!wymagaPierwszegoAdministratora()) {</span>
+<span class="fc" id="L50">            throw new ValidationException(&quot;Administrator już istnieje. Zaloguj się.&quot;);</span>
+        }
+<span class="fc" id="L52">        return utworzKonto(nazwaUzytkownika, haslo, repeat, Rola.ADMINISTRATOR, null);</span>
+    }
+
+    public KontoUzytkownika zaloguj(String nazwaUzytkownika, String haslo) throws ValidationException {
+<span class="fc" id="L56">        KontoUzytkownika konto = znajdzKonto(nazwaUzytkownika)</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">                .filter(a -&gt; HasherHasel.pasuje(haslo == null ? &quot;&quot; : haslo, a.hasloHash()))</span>
+<span class="fc" id="L58">                .orElseThrow(() -&gt; new ValidationException(BLEDNY_LOGIN));</span>
+
+        // powiązane z pracownikiem, który został w międzyczasie usunięty
+<span class="pc bpc" id="L61" title="1 of 4 branches missed.">        if (konto.powiazanyPracownikId().isPresent() &amp;&amp; biuro.znajdzPracownika(konto.pracownikId()).isEmpty()) {</span>
+<span class="nc" id="L62">            throw new ValidationException(&quot;Twój rekord pracownika został usunięty. Zapytaj administratora.&quot;);</span>
+        }
+<span class="fc" id="L64">        return konto;</span>
+    }
+
+    // ===================== technicy =====================
+
+    public boolean czyTechnik(int pracownikId) {
+<span class="fc bfc" id="L70" title="All 4 branches covered.">        return konta.stream().anyMatch(a -&gt; a.rola() == Rola.TECHNIK &amp;&amp; a.powiazanyPracownikId().orElse(-1) == pracownikId);</span>
+    }
+
+    /** R2: czy z tym pracownikiem jest powiązane jakiekolwiek konto (technika lub dyspozytora). */
+    public boolean czyMaKonto(int pracownikId) {
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        return konta.stream().anyMatch(a -&gt; a.powiazanyPracownikId().orElse(-1) == pracownikId);</span>
+    }
+
+    public List&lt;Pracownik&gt; getTechnikow() {
+<span class="fc" id="L79">        return konta.stream()</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">                .filter(a -&gt; a.rola() == Rola.TECHNIK)</span>
+<span class="fc" id="L81">                .flatMap(a -&gt; a.powiazanyPracownikId().flatMap(biuro::znajdzPracownika).stream())</span>
+<span class="fc" id="L82">                .sorted(Comparator.comparing(Pracownik::nazwa))</span>
+<span class="fc" id="L83">                .toList();</span>
+    }
+
+    // ===================== konta (administrator) =====================
+
+    public List&lt;KontoUzytkownika&gt; getKonta() {
+<span class="fc" id="L89">        return List.copyOf(konta);</span>
+    }
+
+    public Optional&lt;KontoUzytkownika&gt; znajdzKonto(String nazwaUzytkownika) {
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">        if (nazwaUzytkownika == null) return Optional.empty();</span>
+<span class="fc" id="L94">        String zadane = nazwaUzytkownika.trim().toLowerCase(java.util.Locale.ROOT);</span>
+<span class="fc" id="L95">        return konta.stream().filter(a -&gt; a.nazwaUzytkownika().equals(zadane)).findFirst();</span>
+    }
+
+    /** pracownikId może być null (administrator, który nie jest pracownikiem). */
+    public KontoUzytkownika utworzKonto(String nazwaUzytkownika, String haslo, String repeat, Rola rola, Integer pracownikId)
+            throws ValidationException {
+<span class="fc" id="L101">        sprawdzNoweHaslo(haslo, repeat);</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (pracownikId != null) {</span>
+<span class="fc" id="L103">            Pracownik s = biuro.znajdzPracownika(pracownikId).orElseThrow(() -&gt; new ValidationException(&quot;Nie znaleziono pracownika&quot;));</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">            if (konta.stream().anyMatch(a -&gt; pracownikId.equals(a.pracownikId()))) {</span>
+<span class="fc" id="L105">                throw new ValidationException(s.nazwa() + &quot; ma już konto.&quot;);</span>
+            }
+        }
+<span class="fc" id="L108">        KontoUzytkownika utworzony = noweKonto(nazwaUzytkownika, HasherHasel.zahaszuj(haslo), rola, pracownikId);</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">        if (znajdzKonto(utworzony.nazwaUzytkownika()).isPresent()) {</span>
+<span class="fc" id="L110">            throw new ValidationException(&quot;Nazwa użytkownika \&quot;&quot; + utworzony.nazwaUzytkownika() + &quot;\&quot; jest już zajęta.&quot;);</span>
+        }
+<span class="fc" id="L112">        List&lt;KontoUzytkownika&gt; nowe = new ArrayList&lt;&gt;(konta);</span>
+<span class="fc" id="L113">        nowe.add(utworzony);</span>
+<span class="fc" id="L114">        zapiszIZastosuj(nowe);</span>
+<span class="fc" id="L115">        return utworzony;</span>
+    }
+
+    /** Użytkownik zmienia SWOJE WŁASNE hasło - musi znać stare. */
+    public void zmienHaslo(String nazwaUzytkownika, String stareHaslo, String noweHaslo, String repeat)
+            throws ValidationException {
+<span class="pc" id="L121">        KontoUzytkownika stary = znajdzKonto(nazwaUzytkownika).orElseThrow(() -&gt; new ValidationException(&quot;Nie znaleziono konta&quot;));</span>
+<span class="pc bpc" id="L122" title="1 of 4 branches missed.">        if (!HasherHasel.pasuje(stareHaslo == null ? &quot;&quot; : stareHaslo, stary.hasloHash())) {</span>
+<span class="fc" id="L123">            throw new ValidationException(&quot;Aktualne hasło jest błędne.&quot;);</span>
+        }
+<span class="fc" id="L125">        zastapHaslo(stary, noweHaslo, repeat);</span>
+<span class="fc" id="L126">    }</span>
+
+    /** Administrator ustawia nowe hasło komuś, kto zapomniał swojego. */
+    public void resetujHaslo(String nazwaUzytkownika, String noweHaslo, String repeat) throws ValidationException {
+<span class="pc" id="L130">        KontoUzytkownika stary = znajdzKonto(nazwaUzytkownika).orElseThrow(() -&gt; new ValidationException(&quot;Wybierz konto&quot;));</span>
+<span class="fc" id="L131">        zastapHaslo(stary, noweHaslo, repeat);</span>
+<span class="fc" id="L132">    }</span>
+
+    public void usunKonto(String nazwaUzytkownika, KontoUzytkownika biezacyUzytkownik) throws ValidationException {
+<span class="pc" id="L135">        KontoUzytkownika a = znajdzKonto(nazwaUzytkownika).orElseThrow(() -&gt; new ValidationException(&quot;Wybierz konto&quot;));</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        if (a.nazwaUzytkownika().equals(biezacyUzytkownik.nazwaUzytkownika())) {</span>
+            // aplikacja nigdy nie zostanie bez administratora
+<span class="fc" id="L138">            throw new ValidationException(&quot;Nie możesz usunąć własnego konta.&quot;);</span>
+        }
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        long otwarte = a.rola() == Rola.TECHNIK ? biuro.liczbaOtwartychZgloszen(a.pracownikId()) : 0;</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        if (otwarte &gt; 0) {</span>
+<span class="fc" id="L142">            throw new ValidationException(a.nazwaUzytkownika() + &quot; ma jeszcze &quot; + otwarte</span>
+                    + &quot; otwartych zgłoszeń. Najpierw przydziel je komuś innemu.&quot;);
+        }
+<span class="fc" id="L145">        List&lt;KontoUzytkownika&gt; nowe = new ArrayList&lt;&gt;(konta);</span>
+<span class="fc" id="L146">        nowe.remove(a);</span>
+<span class="fc" id="L147">        zapiszIZastosuj(nowe);</span>
+<span class="fc" id="L148">    }</span>
+
+    // ===================== pomocnicze =====================
+
+    private void zastapHaslo(KontoUzytkownika stary, String noweHaslo, String repeat) throws ValidationException {
+<span class="fc" id="L153">        sprawdzNoweHaslo(noweHaslo, repeat);</span>
+<span class="fc" id="L154">        KontoUzytkownika zaktualizowany = noweKonto(stary.nazwaUzytkownika(), HasherHasel.zahaszuj(noweHaslo), stary.rola(), stary.pracownikId());</span>
+<span class="fc" id="L155">        List&lt;KontoUzytkownika&gt; nowe = new ArrayList&lt;&gt;(konta);</span>
+<span class="fc" id="L156">        nowe.set(nowe.indexOf(stary), zaktualizowany);</span>
+<span class="fc" id="L157">        zapiszIZastosuj(nowe);</span>
+<span class="fc" id="L158">    }</span>
+
+    private void sprawdzNoweHaslo(String haslo, String repeat) throws ValidationException {
+<span class="pc bpc" id="L161" title="1 of 4 branches missed.">        if (haslo == null || haslo.length() &lt; MIN_DLUGOSC_HASLA) {</span>
+<span class="fc" id="L162">            throw new ValidationException(&quot;Hasło musi mieć co najmniej &quot; + MIN_DLUGOSC_HASLA + &quot; znaków.&quot;);</span>
+        }
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        if (!haslo.equals(repeat)) {</span>
+<span class="fc" id="L165">            throw new ValidationException(&quot;Hasła nie są takie same.&quot;);</span>
+        }
+<span class="fc" id="L167">    }</span>
+
+    private KontoUzytkownika noweKonto(String nazwaUzytkownika, String hash, Rola rola, Integer pracownikId)
+            throws ValidationException {
+        try {
+<span class="fc" id="L172">            return new KontoUzytkownika(nazwaUzytkownika, hash, rola, pracownikId);</span>
+<span class="fc" id="L173">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L174">            throw new ValidationException(e.getMessage());</span>
+        }
+    }
+
+    /**
+     * R3 (konta): najpierw zapis NOWEJ listy na dysk, dopiero potem zmiana w pamięci.
+     * Gdy zapis się nie uda, lista w pamięci zostaje taka jak przed operacją.
+     */
+    private void zapiszIZastosuj(List&lt;KontoUzytkownika&gt; nowe) {
+        try {
+<span class="fc" id="L184">            repoUzytkownikow.zapiszWszystko(nowe);</span>
+<span class="fc" id="L185">        } catch (IOException e) {</span>
+<span class="fc" id="L186">            throw new UncheckedIOException(&quot;Nie udało się zapisać kont - zmiana została wycofana: &quot; + e.getMessage(), e);</span>
+<span class="fc" id="L187">        }</span>
+<span class="fc" id="L188">        konta.clear();</span>
+<span class="fc" id="L189">        konta.addAll(nowe);</span>
+<span class="fc" id="L190">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

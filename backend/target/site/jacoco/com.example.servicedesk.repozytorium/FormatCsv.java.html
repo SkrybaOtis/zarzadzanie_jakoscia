@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FormatCsv.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projekt-backend</a> &gt; <a href="index.source.html" class="el_package">com.example.servicedesk.repozytorium</a> &gt; <span class="el_source">FormatCsv.java</span></div><h1>FormatCsv.java</h1><pre class="source lang-java linenums">package com.example.servicedesk.repozytorium;
+
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Dla plików z podzialem ';'.
+ * Problem: opis może mieć ';' lub nową linię -&gt; brzmi jak przepis na małą katastrofę.
+ * Rozwiązanie: zapis/odczyt -&gt; zmiana znaków
+ *   \  -&gt; \\
+ *   ;  -&gt; \;
+ *   nowa linia -&gt; \n
+ */
+final class FormatCsv {
+    static final char SEPARATOR = ';';
+
+    private FormatCsv() { }
+
+    static String polaczLinie(List&lt;String&gt; pola) {
+<span class="fc" id="L21">        List&lt;String&gt; poFormacieZnakowSpecjalnych = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        for (String pole : pola) {</span>
+<span class="fc" id="L23">            poFormacieZnakowSpecjalnych.add(zmienZnakiSpecjalne(pole));</span>
+<span class="fc" id="L24">        }</span>
+<span class="fc" id="L25">        return String.join(String.valueOf(SEPARATOR), poFormacieZnakowSpecjalnych);</span>
+    }
+
+    static List&lt;String&gt; podzielLinie(String linia) {
+<span class="fc" id="L29">        List&lt;String&gt; pola = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L30">        StringBuilder biezacy = new StringBuilder();</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        for (int i = 0; i &lt; linia.length(); i++) {</span>
+<span class="fc" id="L32">            char c = linia.charAt(i);</span>
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">            if (c == '\\' &amp;&amp; i + 1 &lt; linia.length()) {</span>
+<span class="fc" id="L34">                char next = linia.charAt(++i);</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">                biezacy.append(next == 'n' ? '\n' : next);</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">            } else if (c == SEPARATOR) {</span>
+<span class="fc" id="L37">                pola.add(biezacy.toString());</span>
+<span class="fc" id="L38">                biezacy.setLength(0);</span>
+            } else {
+<span class="fc" id="L40">                biezacy.append(c);</span>
+            }
+        }
+<span class="fc" id="L43">        pola.add(biezacy.toString());</span>
+<span class="fc" id="L44">        return pola;</span>
+    }
+
+    private static String zmienZnakiSpecjalne(String wartosc) {
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (wartosc == null) return &quot;&quot;;</span>
+<span class="fc" id="L49">        return wartosc.replace(&quot;\\&quot;, &quot;\\\\&quot;)</span>
+<span class="fc" id="L50">                .replace(&quot;;&quot;, &quot;\\;&quot;)</span>
+<span class="fc" id="L51">                .replace(&quot;\r&quot;, &quot;&quot;)</span>
+<span class="fc" id="L52">                .replace(&quot;\n&quot;, &quot;\\n&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        Projekt nadrzędny - bez kodu.
+        Chodzi o to, by oddzielić backend i frontend (tak się powinno robić,
+        bo potem można to rozbić na zasadzie dostępu frontu po API,
+        aczkolwiek zobaczymy co się zdąży zdziałać).
+
+            backend => logika biznesowa + dane + konta
+            frontent => JavaFx
+
+        Co i jak odpalać:
+            Wszystko:      mvn install
+            Aplikację:    mvn -pl interfejs javafx:run
+    -->
+
+    <groupId>com.example</groupId>
+    <artifactId>projekt</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>projekt</name>
+
+    <modules>
+        <module>backend</module>
+        <!-- built first: frontend needs it -->
+        <module>frontend</module>
+    </modules>
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- same versions as in wysoko_07 -->
+        <javafx.version>27.0.1</javafx.version>
+        <junit.version>6.1.0</junit.version>
+        <maven.compiler.release>27</maven.compiler.release>
+    </properties>
+    <!--
+     versions are written ONCE here; modules just name the dependency
+    -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.example</groupId>
+                <artifactId>servicedesk-backend</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-controls</artifactId>
+                <version>${javafx.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter</artifactId>
+                <version>${junit.version}</version>
+                <scope>test</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.16.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>3.6.1</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.openjfx</groupId>
+                    <artifactId>javafx-maven-plugin</artifactId>
+                    <version>0.0.8</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+</project>

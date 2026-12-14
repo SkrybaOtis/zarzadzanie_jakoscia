@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ZgloszenieSerwisowe.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projekt-backend</a> &gt; <a href="index.source.html" class="el_package">com.example.servicedesk.modele</a> &gt; <span class="el_source">ZgloszenieSerwisowe.java</span></div><h1>ZgloszenieSerwisowe.java</h1><pre class="source lang-java linenums">package com.example.servicedesk.modele;
+
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Zgłoszenie od klienta, które Dyspozytor przyjął i opisał:
+ *      - co trzeba zrobić,
+ *      - gdzie (lokal klienta),
+ *      - kto tam jedzie,
+ *      - jakie pozycje z magazynu jadą z nim
+ * (po zakończeniu obsługi zgłoszenia -&gt; raport)
+ *
+ * Pola, które nigdy się nie zmieniają, są final.
+ * Pola zmieniające się w trakcie życia zgłoszenia (status, przydział, pozycje, raport) mają metody,
+ * które powinny być wywoływane tylko na backendzie.
+ */
+
+public class ZgloszenieSerwisowe {
+    private final int id;
+    private final TypZgloszenia typ;
+    private final String nazwaKlienta;
+    private final String adres;
+    private final String telefon; // (może być pusty)
+    private final String sprzet;
+    private final String opis;
+    private final LocalDate dataUtworzenia;
+
+    private StatusZgloszenia status;
+    private Integer przydzielonyPracownikId;   // null = nikt jeszcze nie przydzielony
+    private LocalDate planowanaData;
+    private int planowaneGodziny;
+<span class="fc" id="L35">    private List&lt;IloscPozycji&gt; przydzielonePozycje = List.of();   // zarezerwowane w magazynie dla tego zgłoszenia</span>
+    private RaportSerwisowy raport;
+
+    public ZgloszenieSerwisowe(int id, TypZgloszenia typ, String nazwaKlienta, String adres, String telefon,
+<span class="fc" id="L39">                               String sprzet, String opis, LocalDate dataUtworzenia) {</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        if (typ == null) throw new IllegalArgumentException(&quot;Typ jest wymagany&quot;);</span>
+<span class="pc bpc" id="L41" title="1 of 4 branches missed.">        if (nazwaKlienta == null || nazwaKlienta.isBlank()) throw new IllegalArgumentException(&quot;Klient jest wymagany&quot;);</span>
+<span class="pc bpc" id="L42" title="1 of 4 branches missed.">        if (adres == null || adres.isBlank()) throw new IllegalArgumentException(&quot;Adres jest wymagany&quot;);</span>
+<span class="pc bpc" id="L43" title="1 of 4 branches missed.">        if (sprzet == null || sprzet.isBlank()) throw new IllegalArgumentException(&quot;Sprzęt jest wymagany&quot;);</span>
+<span class="fc" id="L44">        this.id = id;</span>
+<span class="fc" id="L45">        this.typ = typ;</span>
+<span class="fc" id="L46">        this.nazwaKlienta = nazwaKlienta.trim();</span>
+<span class="fc" id="L47">        this.adres = adres.trim();</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        this.telefon = telefon == null ? &quot;&quot; : telefon.trim();</span>
+<span class="fc" id="L49">        this.sprzet = sprzet.trim();</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">        this.opis = opis == null ? &quot;&quot; : opis.trim();</span>
+<span class="fc" id="L51">        this.dataUtworzenia = dataUtworzenia;</span>
+<span class="fc" id="L52">        this.status = StatusZgloszenia.NOWE;</span>
+<span class="fc" id="L53">    }</span>
+
+    // ---------- zmiany stanu ----------
+
+    public void przydzielDo(int pracownikId, LocalDate data, int godziny) {
+<span class="fc" id="L58">        this.przydzielonyPracownikId = pracownikId;</span>
+<span class="fc" id="L59">        this.planowanaData = data;</span>
+<span class="fc" id="L60">        this.planowaneGodziny = godziny;</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        if (status == StatusZgloszenia.NOWE) status = StatusZgloszenia.PRZYDZIELONE;</span>
+<span class="fc" id="L62">    }</span>
+
+    /** Powrót do &quot;nikt nie jedzie&quot; -&gt; technik, data ORAZ zarezerwowane pozycje zostają zwolnione. */
+    public void cofnijPrzydzial() {
+<span class="fc" id="L66">        this.przydzielonyPracownikId = null;</span>
+<span class="fc" id="L67">        this.planowanaData = null;</span>
+<span class="fc" id="L68">        this.planowaneGodziny = 0;</span>
+<span class="fc" id="L69">        this.przydzielonePozycje = List.of();</span>
+<span class="fc" id="L70">        this.status = StatusZgloszenia.NOWE;</span>
+<span class="fc" id="L71">    }</span>
+
+    public void ustawStatus(StatusZgloszenia status) {
+<span class="fc" id="L74">        this.status = status;</span>
+<span class="fc" id="L75">    }</span>
+
+    public void ustawPrzydzialPozycji(List&lt;IloscPozycji&gt; pozycje) {
+<span class="fc" id="L78">        this.przydzielonePozycje = List.copyOf(pozycje);</span>
+<span class="fc" id="L79">    }</span>
+
+    public void stworzRaport(RaportSerwisowy raport) {
+<span class="fc" id="L82">        this.raport = raport;</span>
+<span class="fc" id="L83">    }</span>
+
+    // ---------- gettery ----------
+
+<span class="fc" id="L87">    public int getId() { return id; }</span>
+<span class="fc" id="L88">    public TypZgloszenia getTyp() { return typ; }</span>
+<span class="fc" id="L89">    public String getNazwaKlienta() { return nazwaKlienta; }</span>
+<span class="fc" id="L90">    public String getAdres() { return adres; }</span>
+<span class="fc" id="L91">    public String getTelefon() { return telefon; }</span>
+<span class="fc" id="L92">    public String getSprzet() { return sprzet; }</span>
+<span class="fc" id="L93">    public String getOpis() { return opis; }</span>
+<span class="fc" id="L94">    public LocalDate getDataUtworzenia() { return dataUtworzenia; }</span>
+<span class="fc" id="L95">    public StatusZgloszenia getStatus() { return status; }</span>
+<span class="fc" id="L96">    public Optional&lt;Integer&gt; getIdPrzydzielonyPracownikId() { return Optional.ofNullable(przydzielonyPracownikId); }</span>
+<span class="fc" id="L97">    public Optional&lt;LocalDate&gt; getPlanowanaDate() { return Optional.ofNullable(planowanaData); }</span>
+<span class="fc" id="L98">    public int getPlanowaneGodziny() { return planowaneGodziny; }</span>
+<span class="fc" id="L99">    public List&lt;IloscPozycji&gt; getPrzydzielonePozycje() { return przydzielonePozycje; }</span>
+<span class="fc" id="L100">    public Optional&lt;RaportSerwisowy&gt; getRaport() { return Optional.ofNullable(raport); }</span>
+
+    public boolean czyPrzydzielonoPracownika(int pracownikId) {
+<span class="fc bfc" id="L103" title="All 4 branches covered.">        return przydzielonyPracownikId != null &amp;&amp; przydzielonyPracownikId == pracownikId;</span>
+    }
+
+    public int getPrzydzielonaIloscWgPozycji(int pozycjaId) {
+<span class="fc" id="L107">        return przydzielonePozycje.stream()</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">                .filter(q -&gt; q.pozycjaId() == pozycjaId)</span>
+<span class="fc" id="L109">                .mapToInt(IloscPozycji::ilosc)</span>
+<span class="fc" id="L110">                .sum();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

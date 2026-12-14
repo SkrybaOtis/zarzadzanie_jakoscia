@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Zaplecze.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projekt-backend</a> &gt; <a href="index.source.html" class="el_package">com.example.servicedesk.serwis</a> &gt; <span class="el_source">Zaplecze.java</span></div><h1>Zaplecze.java</h1><pre class="source lang-java linenums">package com.example.servicedesk.serwis;
+
+
+import com.example.servicedesk.repozytorium.RepozytoriumZgloszen;
+import com.example.servicedesk.repozytorium.RepozytoriumPracownikow;
+import com.example.servicedesk.repozytorium.RepozytoriumUzytkownikow;
+import com.example.servicedesk.repozytorium.RepozytoriumMagazynu;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Clock;
+
+/**
+ * JEDYNE drzwi z interfejsu do backendu.
+ * Interfejs mówi &quot;otwórz dane z tego folderu&quot; i dostaje trzy gotowe serwisy.
+ * JAK dane są zapisywane (pliki CSV, repozytoria) pozostaje ukryte wewnątrz modułu zaplecza,
+ * więc zmiana sposobu przechowywania (np. SQLite) nie wymaga zmian w interfejsie użytkownika.
+ *
+ * Dla testów: folder i zegar są parametrami - test podaje pusty folder tymczasowy
+ * i zamrożony zegar (Clock.fixed), więc wynik nie zależy od daty ani od prawdziwych danych.
+ */
+<span class="fc" id="L22">public record Zaplecze(ServiceDesk biuro, SerwisKont konta, SerwisEksportu eksport) {</span>
+
+    public static Zaplecze otworz(Path folderDanych, Clock zegar) throws IOException {
+<span class="fc" id="L25">        ServiceDesk biuro = new ServiceDesk(new RepozytoriumPracownikow(folderDanych), new RepozytoriumZgloszen(folderDanych),</span>
+                new RepozytoriumMagazynu(folderDanych), zegar);
+<span class="fc" id="L27">        SerwisKont konta = new SerwisKont(new RepozytoriumUzytkownikow(folderDanych), biuro);</span>
+<span class="fc" id="L28">        biuro.ustawRegulaTechnika(konta::czyTechnik);</span>
+<span class="fc" id="L29">        biuro.ustawRegulaKonta(konta::czyMaKonto);</span>
+<span class="fc" id="L30">        return new Zaplecze(biuro, konta, new SerwisEksportu());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RepozytoriumZgloszen.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projekt-backend</a> &gt; <a href="index.source.html" class="el_package">com.example.servicedesk.repozytorium</a> &gt; <span class="el_source">RepozytoriumZgloszen.java</span></div><h1>RepozytoriumZgloszen.java</h1><pre class="source lang-java linenums">package com.example.servicedesk.repozytorium;
+
+
+import com.example.servicedesk.modele.IloscPozycji;
+import com.example.servicedesk.modele.RezultatRaportu;
+import com.example.servicedesk.modele.StatusZgloszenia;
+import com.example.servicedesk.modele.TypZgloszenia;
+import com.example.servicedesk.modele.RaportSerwisowy;
+import com.example.servicedesk.modele.ZgloszenieSerwisowe;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Jedna linia = jedno zgłoszenie, z przydzielonymi pozycjami i (jeśli zakończone) raportem.
+ * Lista pozycji jest zapisana w JEDNYM polu: &quot;3:2,7:1&quot; = 2 sztuki pozycji 3 i 1 sztuka pozycji 7.
+ */
+
+public class RepozytoriumZgloszen {
+    private static final String NAGLOWEK =
+            &quot;id;typ;klient;adres;telefon;sprzet;opis;dataUtworzenia;status;pracownikId;planowanaData;planowaneGodziny;&quot;
+                    + &quot;pozycje;raportPrace;raportRezultat;raportGodziny;raportData;raportPozycje&quot;;
+
+    private final PlikDanych plik;
+
+<span class="fc" id="L29">    public RepozytoriumZgloszen(Path folderDanych) {</span>
+<span class="fc" id="L30">        this.plik = new PlikDanych(folderDanych.resolve(&quot;zgloszenia.csv&quot;), NAGLOWEK);</span>
+<span class="fc" id="L31">    }</span>
+
+    public List&lt;ZgloszenieSerwisowe&gt; wczytajWszystko() throws IOException {
+<span class="fc" id="L34">        List&lt;ZgloszenieSerwisowe&gt; wynik = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        for (List&lt;String&gt; f : plik.wczytajWiersze()) {</span>
+<span class="fc" id="L36">            ZgloszenieSerwisowe r = new ZgloszenieSerwisowe(</span>
+<span class="fc" id="L37">                    Integer.parseInt(f.get(0)),</span>
+<span class="fc" id="L38">                    TypZgloszenia.valueOf(f.get(1)),       // enum zapisany przez name(): &quot;AWARIA&quot;</span>
+<span class="fc" id="L39">                    f.get(2), f.get(3), f.get(4), f.get(5), f.get(6),</span>
+<span class="fc" id="L40">                    LocalDate.parse(f.get(7)));</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">            if (!f.get(9).isEmpty()) {</span>
+<span class="fc" id="L42">                r.przydzielDo(Integer.parseInt(f.get(9)), LocalDate.parse(f.get(10)), Integer.parseInt(f.get(11)));</span>
+            }
+<span class="fc" id="L44">            r.ustawPrzydzialPozycji(parsujPozycje(f.get(12)));</span>
+<span class="fc" id="L45">            r.ustawStatus(StatusZgloszenia.valueOf(f.get(8)));</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">            if (!f.get(13).isEmpty()) {</span>
+<span class="fc" id="L47">                r.stworzRaport(new RaportSerwisowy(f.get(13), RezultatRaportu.valueOf(f.get(14)),</span>
+<span class="fc" id="L48">                        Integer.parseInt(f.get(15)), LocalDate.parse(f.get(16)), parsujPozycje(f.get(17))));</span>
+            }
+<span class="fc" id="L50">            wynik.add(r);</span>
+<span class="fc" id="L51">        }</span>
+<span class="fc" id="L52">        return wynik;</span>
+    }
+
+    public void zapiszWszystko(List&lt;ZgloszenieSerwisowe&gt; zgloszenia) throws IOException {
+<span class="fc" id="L56">        przygotujZapis(zgloszenia).zatwierdz();</span>
+<span class="fc" id="L57">    }</span>
+
+    public PrzygotowanyZapis przygotujZapis(List&lt;ZgloszenieSerwisowe&gt; zgloszenia) throws IOException {
+<span class="fc" id="L60">        List&lt;List&lt;String&gt;&gt; wiersze = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        for (ZgloszenieSerwisowe r : zgloszenia) {</span>
+<span class="fc" id="L62">            wiersze.add(List.of(</span>
+<span class="fc" id="L63">                    String.valueOf(r.getId()),</span>
+<span class="fc" id="L64">                    r.getTyp().name(),</span>
+<span class="fc" id="L65">                    r.getNazwaKlienta(),</span>
+<span class="fc" id="L66">                    r.getAdres(),</span>
+<span class="fc" id="L67">                    r.getTelefon(),</span>
+<span class="fc" id="L68">                    r.getSprzet(),</span>
+<span class="fc" id="L69">                    r.getOpis(),</span>
+<span class="fc" id="L70">                    r.getDataUtworzenia().toString(),</span>
+<span class="fc" id="L71">                    r.getStatus().name(),</span>
+<span class="fc" id="L72">                    r.getIdPrzydzielonyPracownikId().map(String::valueOf).orElse(&quot;&quot;),</span>
+<span class="fc" id="L73">                    r.getPlanowanaDate().map(LocalDate::toString).orElse(&quot;&quot;),</span>
+<span class="fc" id="L74">                    String.valueOf(r.getPlanowaneGodziny()),</span>
+<span class="fc" id="L75">                    pozycjeNaTekst(r.getPrzydzielonePozycje()),</span>
+<span class="fc" id="L76">                    r.getRaport().map(RaportSerwisowy::wykonanePrace).orElse(&quot;&quot;),</span>
+<span class="fc" id="L77">                    r.getRaport().map(rap -&gt; rap.rezultat().name()).orElse(&quot;&quot;),</span>
+<span class="fc" id="L78">                    r.getRaport().map(rap -&gt; String.valueOf(rap.przepracowaneGodziny())).orElse(&quot;&quot;),</span>
+<span class="fc" id="L79">                    r.getRaport().map(rap -&gt; rap.dataRaportu().toString()).orElse(&quot;&quot;),</span>
+<span class="fc" id="L80">                    r.getRaport().map(rap -&gt; pozycjeNaTekst(rap.uzytePozycje())).orElse(&quot;&quot;)));</span>
+<span class="fc" id="L81">        }</span>
+<span class="fc" id="L82">        return plik.przygotuj(wiersze);</span>
+    }
+
+    // ===================== listy pozycji =====================
+
+    private static String pozycjeNaTekst(List&lt;IloscPozycji&gt; pozycje) {
+<span class="fc" id="L88">        List&lt;String&gt; czesci = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        for (IloscPozycji q : pozycje) {</span>
+<span class="fc" id="L90">            czesci.add(q.pozycjaId() + &quot;:&quot; + q.ilosc());</span>
+<span class="fc" id="L91">        }</span>
+<span class="fc" id="L92">        return String.join(&quot;,&quot;, czesci);</span>
+    }
+
+    private static List&lt;IloscPozycji&gt; parsujPozycje(String tekst) {
+<span class="fc" id="L96">        List&lt;IloscPozycji&gt; pozycje = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        if (tekst.isEmpty()) {</span>
+<span class="fc" id="L98">            return pozycje;</span>
+        }
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        for (String czesc : tekst.split(&quot;,&quot;)) {</span>
+<span class="fc" id="L101">            String[] para = czesc.split(&quot;:&quot;);</span>
+<span class="fc" id="L102">            pozycje.add(new IloscPozycji(Integer.parseInt(para[0]), Integer.parseInt(para[1])));</span>
+        }
+<span class="fc" id="L104">        return pozycje;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

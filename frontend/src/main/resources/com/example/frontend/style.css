@@ -1,0 +1,73 @@
+root {
+    -fx-font-size: 13px;
+    -fx-base: #f4f5f7;
+    -fx-accent: #2f6fde;
+    -fx-focus-color: #2f6fde;
+}
+
+.side-panel {
+    -fx-padding: 12;
+    -fx-background-color: white;
+    -fx-background-radius: 6;
+    -fx-border-color: #dde1e6;
+    -fx-border-radius: 6;
+}
+
+.side-panel > .label:first-child {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.bottom-bar {
+    -fx-padding: 10;
+    -fx-background-color: white;
+    -fx-background-radius: 6;
+    -fx-border-color: #dde1e6;
+    -fx-border-radius: 6;
+}
+
+.button {
+    -fx-background-color: #2f6fde;
+    -fx-text-fill: white;
+    -fx-background-radius: 4;
+    -fx-cursor: hand;
+}
+
+.button:hover { -fx-background-color: #2559b8; }
+.button.danger { -fx-background-color: #c9372c; }
+
+/* mniej istotny button: "Wyloguj", "No staff" */
+.button.secondary       { -fx-background-color: #e4e7eb; -fx-text-fill: #333333; }
+.button.secondary:hover { -fx-background-color: #d3d8de; }
+
+/* kolor wiersza wedlug statusu (set in RequestsView row factory) */
+.table-row-cell.status-nowe                     { -fx-background-color: #cc0000; }
+.table-row-cell.status-nowe .text               { -fx-fill: white; }
+.table-row-cell.status-przydzielone             { -fx-background-color: #cc6666; }
+.table-row-cell.status-przydzielone .text       { -fx-fill: white; }
+.table-row-cell.status-w_toku                   { -fx-background-color: #3344ff; }
+.table-row-cell.status-w_toku .text             { -fx-fill: white; }
+.table-row-cell.status-zakonczone               { -fx-background-color: #229933; }
+.table-row-cell.status-zakonczone .text         { -fx-fill: white; }
+.table-row-cell:selected                        { -fx-background-color: #33cccc; -fx-border-color: #33cccc; -fx-border-width: 4px;  -fx-fill: black; }
+.table-row-cell:selected .text                  {}
+
+
+/* ---------- login ---------- */
+.login-card {
+    -fx-padding: 24;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.12), 16, 0, 0, 4);
+}
+
+.hint { -fx-text-fill: #666666; }
+
+/* Gorny pasek usera: "Zalogowano jako ...", Zmien haslo, wyloguj */
+.top-bar {
+    -fx-background-color: white;
+    -fx-border-color: transparent transparent #dde1e6 transparent;
+}
+
+.view-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}

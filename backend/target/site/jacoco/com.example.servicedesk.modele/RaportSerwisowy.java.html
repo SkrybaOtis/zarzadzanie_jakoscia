@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RaportSerwisowy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projekt-backend</a> &gt; <a href="index.source.html" class="el_package">com.example.servicedesk.modele</a> &gt; <span class="el_source">RaportSerwisowy.java</span></div><h1>RaportSerwisowy.java</h1><pre class="source lang-java linenums">package com.example.servicedesk.modele;
+
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * Raport technika po wizycie serwisowej. Rekord bo tylko dane.
+ * Technik pisze to raz; dyspozytor może poprawić tekst, rezultat i godziny (zTekstem tworzy poprawioną kopię).
+ * Użyte rzeczy z magazynu zostają takie, jak zgłoszono, bo stan magazynu został już o nie pomniejszony.
+ */
+
+public record RaportSerwisowy(String wykonanePrace, RezultatRaportu rezultat, int przepracowaneGodziny,
+                              LocalDate dataRaportu, List&lt;IloscPozycji&gt; uzytePozycje) {
+    public static final int MAKS_GODZIN = 24;
+
+<span class="fc" id="L16">    public RaportSerwisowy {</span>
+<span class="pc bpc" id="L17" title="1 of 4 branches missed.">        if (wykonanePrace == null || wykonanePrace.isBlank()) {</span>
+<span class="fc" id="L18">            throw new IllegalArgumentException(&quot;Opisz wykonane prace&quot;);</span>
+        }
+<span class="fc" id="L20">        wykonanePrace = wykonanePrace.trim();</span>
+<span class="fc bfc" id="L21" title="All 2 branches covered.">        if (rezultat == null) {</span>
+<span class="fc" id="L22">            throw new IllegalArgumentException(&quot;Wybierz rezultat&quot;);</span>
+        }
+<span class="fc bfc" id="L24" title="All 4 branches covered.">        if (przepracowaneGodziny &lt; 1 || przepracowaneGodziny &gt; MAKS_GODZIN) {</span>
+<span class="fc" id="L25">            throw new IllegalArgumentException(&quot;Przepracowane godziny muszą mieścić się między 1 a &quot; + MAKS_GODZIN);</span>
+        }
+<span class="fc" id="L27">        uzytePozycje = List.copyOf(uzytePozycje);   // nikt nie może zmienić listy za naszymi plecami</span>
+<span class="fc" id="L28">    }</span>
+
+    public RaportSerwisowy zTekstem(String nowePrace, RezultatRaportu nowyRezultat, int noweGodziny) {
+<span class="fc" id="L31">        return new RaportSerwisowy(nowePrace, nowyRezultat, noweGodziny, dataRaportu, uzytePozycje);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

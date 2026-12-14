@@ -1,0 +1,7 @@
+classpath:/home/gustaw/.m2/repository/org/openjfx/javafx-controls/27.0.1/javafx-controls-27.0.1.jar	306:1793010530427
+classpath:/home/gustaw/.m2/repository/org/openjfx/javafx-graphics/27.0.1/javafx-graphics-27.0.1.jar	306:1793010530431
+classpath:/home/gustaw/.m2/repository/org/openjfx/javafx-base/27.0.1/javafx-base-27.0.1.jar	302:1793010530427
+modulepath:/home/gustaw/.m2/repository/com/example/servicedesk-backend/1.0-SNAPSHOT/servicedesk-backend-1.0-SNAPSHOT.jar	58178:1797229853472
+modulepath:/home/gustaw/.m2/repository/org/openjfx/javafx-controls/27.0.1/javafx-controls-27.0.1-linux.jar	2639752:1793010530988
+modulepath:/home/gustaw/.m2/repository/org/openjfx/javafx-graphics/27.0.1/javafx-graphics-27.0.1-linux.jar	5538660:1793010531222
+modulepath:/home/gustaw/.m2/repository/org/openjfx/javafx-base/27.0.1/javafx-base-27.0.1-linux.jar	752536:1793010530508

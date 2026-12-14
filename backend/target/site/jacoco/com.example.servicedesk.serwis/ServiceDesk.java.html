@@ -1,0 +1,551 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ServiceDesk.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projekt-backend</a> &gt; <a href="index.source.html" class="el_package">com.example.servicedesk.serwis</a> &gt; <span class="el_source">ServiceDesk.java</span></div><h1>ServiceDesk.java</h1><pre class="source lang-java linenums">package com.example.servicedesk.serwis;
+
+
+import com.example.servicedesk.modele.KategoriaPozycji;
+import com.example.servicedesk.modele.IloscPozycji;
+import com.example.servicedesk.modele.RezultatRaportu;
+import com.example.servicedesk.modele.StatusZgloszenia;
+import com.example.servicedesk.modele.TypZgloszenia;
+import com.example.servicedesk.modele.RaportSerwisowy;
+import com.example.servicedesk.modele.ZgloszenieSerwisowe;
+import com.example.servicedesk.modele.Pracownik;
+import com.example.servicedesk.modele.PozycjaMagazynowa;
+import com.example.servicedesk.repozytorium.RepozytoriumZgloszen;
+import com.example.servicedesk.repozytorium.RepozytoriumPracownikow;
+import com.example.servicedesk.repozytorium.RepozytoriumMagazynu;
+import com.example.servicedesk.repozytorium.PrzygotowanyZapis;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.IntPredicate;
+
+/**
+ * Tutaj cała logika
+ * Interfejs tylko wywołuje te metody i pokazuje wynik.
+ * Brak importów JavaFX w tym pliku - dzięki temu możemy go testować zwykłym JUnit.
+ *
+ */
+
+public class ServiceDesk {
+    public static final int MAKS_GODZIN_NA_DZIEN = 8;
+
+    private final RepozytoriumPracownikow repoPracownikow;
+    private final RepozytoriumZgloszen repoZgloszen;
+    private final RepozytoriumMagazynu repoMagazynu;
+    private final Clock zegar;   // wstrzykiwany, więc testy mogą udawać, że &quot;dziś&quot; jest dowolną datą
+
+    private final List&lt;Pracownik&gt; pracownik;
+    private final List&lt;PozycjaMagazynowa&gt; magazyn;
+    private final List&lt;ZgloszenieSerwisowe&gt; zgloszenia;
+<span class="fc" id="L50">    private final List&lt;Runnable&gt; listeners = new ArrayList&lt;&gt;();</span>
+
+    // &quot;Czy ta osoba ma konto technika?&quot;  SerwisKont zna odpowiedź, ale potrzebuje też ServiceDesk
+    // - więc Backend podłącza regułę, gdy oba istnieją. Do tego czasu: nikt (domyślnie odmowa).
+<span class="pc" id="L54">    private IntPredicate regulaTechnika = pracownikId -&gt; false;</span>
+    // R2: &quot;Czy ta osoba ma jakiekolwiek konto?&quot; - podłączane tak samo jak reguła technika.
+<span class="pc" id="L56">    private IntPredicate regulaKonta = pracownikId -&gt; false;</span>
+
+    /**
+     * Widoczność pakietowa: interfejs nawet nie widzi repozytoriów.
+     * Dostaje gotowe ServiceDesk z Zaplecze.otworz(...).
+     */
+
+    ServiceDesk(RepozytoriumPracownikow repoPracownikow, RepozytoriumZgloszen repoZgloszen, RepozytoriumMagazynu repoMagazynu,
+<span class="fc" id="L64">                 Clock zegar) throws IOException {</span>
+<span class="fc" id="L65">        this.repoPracownikow = repoPracownikow;</span>
+<span class="fc" id="L66">        this.repoZgloszen = repoZgloszen;</span>
+<span class="fc" id="L67">        this.repoMagazynu = repoMagazynu;</span>
+<span class="fc" id="L68">        this.zegar = zegar;</span>
+<span class="fc" id="L69">        this.pracownik = new ArrayList&lt;&gt;(repoPracownikow.wczytajWszystko());</span>
+<span class="fc" id="L70">        this.magazyn = new ArrayList&lt;&gt;(repoMagazynu.wczytajWszystko());</span>
+<span class="fc" id="L71">        this.zgloszenia = new ArrayList&lt;&gt;(repoZgloszen.wczytajWszystko());</span>
+<span class="fc" id="L72">    }</span>
+
+    void ustawRegulaTechnika(IntPredicate regula) {
+<span class="fc" id="L75">        this.regulaTechnika = regula;</span>
+<span class="fc" id="L76">    }</span>
+
+    void ustawRegulaKonta(IntPredicate regula) {
+<span class="fc" id="L79">        this.regulaKonta = regula;</span>
+<span class="fc" id="L80">    }</span>
+
+    // ===================== listenery =====================
+
+    /** Widoki rejestrują się tutaj i odświeżają się po każdej zmianie. */
+    public void addChangeListener(Runnable listener) {
+<span class="fc" id="L86">        listeners.add(listener);</span>
+<span class="fc" id="L87">    }</span>
+
+    /** Po wylogowaniu stare widoki są wyrzucane - muszą przestać nasłuchiwać. */
+    public void removeChangeListener(Runnable listener) {
+<span class="fc" id="L91">        listeners.remove(listener);</span>
+<span class="fc" id="L92">    }</span>
+
+    /**
+     * R3: zapis wszystkich trzech plików jako jedna całość.
+     *  1. przygotuj wszystkie pliki (.tmp) - prawdziwe pliki jeszcze nietknięte,
+     *  2. dopiero gdy wszystkie przygotowania się udały -&gt; podmień pliki,
+     *  3. przy błędzie: usuń pliki .tmp i wczytaj stan z dysku z powrotem do pamięci
+     *     (zmiana w pamięci zostaje wycofana - odpowiednik ROLLBACK).
+     * Ryzyko resztkowe: awaria DOKŁADNIE między podmianą pierwszego i ostatniego pliku (same zmiany nazw).
+     */
+    private void zapiszIDajPowiadomienie() {
+<span class="fc" id="L103">        List&lt;PrzygotowanyZapis&gt; zapisy = new ArrayList&lt;&gt;();</span>
+        try {
+<span class="fc" id="L105">            zapisy.add(repoPracownikow.przygotujZapis(pracownik));</span>
+<span class="fc" id="L106">            zapisy.add(repoMagazynu.przygotujZapis(magazyn));</span>
+<span class="fc" id="L107">            zapisy.add(repoZgloszen.przygotujZapis(zgloszenia));</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">            for (PrzygotowanyZapis zapis : zapisy) {</span>
+<span class="fc" id="L109">                zapis.zatwierdz();</span>
+<span class="fc" id="L110">            }</span>
+<span class="fc" id="L111">        } catch (IOException e) {</span>
+<span class="fc" id="L112">            zapisy.forEach(PrzygotowanyZapis::porzuc);</span>
+<span class="fc" id="L113">            przeladujZDysku(e);</span>
+<span class="fc" id="L114">            powiadomSluchaczy();   // widoki muszą pokazać stan sprzed nieudanej operacji</span>
+<span class="fc" id="L115">            throw new UncheckedIOException(&quot;Nie udało się zapisać danych - zmiana została wycofana: &quot; + e.getMessage(), e);</span>
+<span class="fc" id="L116">        }</span>
+<span class="fc" id="L117">        powiadomSluchaczy();</span>
+<span class="fc" id="L118">    }</span>
+
+    private void powiadomSluchaczy() {
+<span class="fc" id="L121">        List.copyOf(listeners).forEach(Runnable::run);   // kopia: słuchacz może (wy)rejestrować samego siebie</span>
+<span class="fc" id="L122">    }</span>
+
+    /** Wycofanie zmian w pamięci: wczytujemy wszystko od nowa i podmieniamy dopiero, gdy odczyt się udał. */
+    private void przeladujZDysku(IOException przyczyna) {
+        try {
+<span class="fc" id="L127">            List&lt;Pracownik&gt; p = repoPracownikow.wczytajWszystko();</span>
+<span class="fc" id="L128">            List&lt;PozycjaMagazynowa&gt; m = repoMagazynu.wczytajWszystko();</span>
+<span class="fc" id="L129">            List&lt;ZgloszenieSerwisowe&gt; z = repoZgloszen.wczytajWszystko();</span>
+<span class="fc" id="L130">            pracownik.clear();</span>
+<span class="fc" id="L131">            pracownik.addAll(p);</span>
+<span class="fc" id="L132">            magazyn.clear();</span>
+<span class="fc" id="L133">            magazyn.addAll(m);</span>
+<span class="fc" id="L134">            zgloszenia.clear();</span>
+<span class="fc" id="L135">            zgloszenia.addAll(z);</span>
+<span class="nc" id="L136">        } catch (IOException | RuntimeException e) {</span>
+<span class="nc" id="L137">            przyczyna.addSuppressed(e);</span>
+<span class="fc" id="L138">        }</span>
+<span class="fc" id="L139">    }</span>
+
+    // ===================== pracownicy =====================
+
+    public List&lt;Pracownik&gt; getPracownikow() {
+<span class="fc" id="L144">        return List.copyOf(pracownik);   // kopia: nikt z zewnątrz nie może dodawać/usuwać za naszymi plecami</span>
+    }
+
+    public Optional&lt;Pracownik&gt; znajdzPracownika(int id) {
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        return pracownik.stream().filter(s -&gt; s.id() == id).findFirst();</span>
+    }
+
+    public Pracownik addPracownika(String nazwa, String stanowisko, String telefon) throws ValidationException {
+<span class="fc" id="L152">        Pracownik utworzony = utworzPracownika(nastepnyIdPracownika(), nazwa, stanowisko, telefon);</span>
+<span class="fc" id="L153">        pracownik.add(utworzony);</span>
+<span class="fc" id="L154">        zapiszIDajPowiadomienie();</span>
+<span class="fc" id="L155">        return utworzony;</span>
+    }
+
+    public void updatePracownika(int id, String nazwa, String stanowisko, String telefon) throws ValidationException {
+<span class="nc" id="L159">        Pracownik stary = znajdzPracownika(id).orElseThrow(() -&gt; new ValidationException(&quot;Nie znaleziono pracownika&quot;));</span>
+<span class="nc" id="L160">        pracownik.set(pracownik.indexOf(stary), utworzPracownika(id, nazwa, stanowisko, telefon));</span>
+<span class="nc" id="L161">        zapiszIDajPowiadomienie();</span>
+<span class="nc" id="L162">    }</span>
+
+    public void delPracownika(int id) throws ValidationException {
+<span class="fc" id="L165">        Pracownik s = znajdzPracownika(id).orElseThrow(() -&gt; new ValidationException(&quot;Nie znaleziono pracownika&quot;));</span>
+<span class="fc" id="L166">        long otwarte = liczbaOtwartychZgloszen(id);</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        if (otwarte &gt; 0) {</span>
+<span class="fc" id="L168">            throw new ValidationException(s.nazwa() + &quot; ma jeszcze &quot; + otwarte</span>
+                    + &quot; otwartych zgłoszeń. Najpierw przydziel je komuś innemu.&quot;);
+        }
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        if (regulaKonta.test(id)) {</span>
+            // R2: konto bez pracownika &quot;przejęłoby&quot; tożsamość kolejnej osoby z tym samym ID
+<span class="fc" id="L173">            throw new ValidationException(s.nazwa() + &quot; ma konto użytkownika. Najpierw usuń to konto w zakładce Konta.&quot;);</span>
+        }
+<span class="fc" id="L175">        pracownik.remove(s);</span>
+<span class="fc" id="L176">        zapiszIDajPowiadomienie();</span>
+<span class="fc" id="L177">    }</span>
+
+    /** Zgłoszenia per pracownik */
+    public long liczbaOtwartychZgloszen(int pracownikId) {
+<span class="fc" id="L181">        return zgloszenia.stream()</span>
+<span class="fc bfc" id="L182" title="All 4 branches covered.">                .filter(r -&gt; r.czyPrzydzielonoPracownika(pracownikId) &amp;&amp; r.getStatus().czyOtwarte())</span>
+<span class="fc" id="L183">                .count();</span>
+    }
+
+    private Pracownik utworzPracownika(int id, String nazwa, String stanowisko, String telefon) throws ValidationException {
+        try {
+<span class="fc" id="L188">            return new Pracownik(id, nazwa, stanowisko, telefon);</span>
+<span class="nc" id="L189">        } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L190">            throw new ValidationException(e.getMessage());</span>
+        }
+    }
+
+    /**
+     * R2: ID nigdy nie jest używane ponownie. Bierzemy pod uwagę także ID z historii zgłoszeń -
+     * inaczej nowa osoba &quot;odziedziczyłaby&quot; zgłoszenia usuniętego pracownika o tym samym numerze.
+     */
+    private int nastepnyIdPracownika() {
+<span class="fc" id="L199">        int maksAktywni = pracownik.stream().mapToInt(Pracownik::id).max().orElse(0);</span>
+<span class="fc" id="L200">        int maksHistoria = zgloszenia.stream()</span>
+<span class="fc" id="L201">                .flatMap(r -&gt; r.getIdPrzydzielonyPracownikId().stream())</span>
+<span class="fc" id="L202">                .mapToInt(Integer::intValue).max().orElse(0);</span>
+<span class="fc" id="L203">        return Math.max(maksAktywni, maksHistoria) + 1;</span>
+    }
+
+
+    // ===================== magazyn =====================
+
+    public List&lt;PozycjaMagazynowa&gt; getMagazyn() {
+<span class="nc" id="L210">        return List.copyOf(magazyn);</span>
+    }
+
+    public Optional&lt;PozycjaMagazynowa&gt; znajdzPozycje(int id) {
+<span class="fc bfc" id="L214" title="All 2 branches covered.">        return magazyn.stream().filter(i -&gt; i.id() == id).findFirst();</span>
+    }
+
+    public String nazwaPozycji(int id) {
+<span class="nc" id="L218">        return znajdzPozycje(id).map(PozycjaMagazynowa::nazwa).orElse(&quot;pozycja nr &quot; + id);</span>
+    }
+
+    public PozycjaMagazynowa addPozycje(String nazwa, KategoriaPozycji kategoria, int naStanie) throws ValidationException {
+<span class="fc" id="L222">        PozycjaMagazynowa utworzony = utworzPozycje(nastepnyIdPozycji(), nazwa, kategoria, naStanie);</span>
+<span class="fc" id="L223">        magazyn.add(utworzony);</span>
+<span class="fc" id="L224">        zapiszIDajPowiadomienie();</span>
+<span class="fc" id="L225">        return utworzony;</span>
+    }
+
+
+    public void updatePozycje(int id, String nazwa, KategoriaPozycji kategoria, int naStanie) throws ValidationException {
+<span class="pc" id="L230">        PozycjaMagazynowa stary = znajdzPozycje(id).orElseThrow(() -&gt; new ValidationException(&quot;Nie znaleziono pozycji&quot;));</span>
+<span class="fc" id="L231">        PozycjaMagazynowa zaktualizowany = utworzPozycje(id, nazwa, kategoria, naStanie);</span>
+<span class="pc bpc" id="L232" title="1 of 4 branches missed.">        if (zaktualizowany.kategoria() != stary.kategoria() &amp;&amp; czyUzytaWZgloszeniach(id)) {</span>
+<span class="fc" id="L233">            throw new ValidationException(stary.nazwa() + &quot;: pozycja jest już użyta w zgłoszeniach - nie można zmienić jej kategorii.&quot;);</span>
+        }
+<span class="fc" id="L235">        int musiZostac = szczytRezerwacji(zaktualizowany);</span>
+<span class="fc bfc" id="L236" title="All 2 branches covered.">        if (naStanie &lt; musiZostac) {</span>
+<span class="fc" id="L237">            throw new ValidationException(stary.nazwa() + &quot;: zarezerwowano dla otwartych zgłoszeń, w magazynie musi zostać co najmniej &quot;</span>
+                    + musiZostac + &quot;.&quot;);
+        }
+<span class="fc" id="L240">        magazyn.set(magazyn.indexOf(stary), zaktualizowany);</span>
+<span class="fc" id="L241">        zapiszIDajPowiadomienie();</span>
+<span class="fc" id="L242">    }</span>
+
+    public void delPozycje(int id) throws ValidationException {
+<span class="fc" id="L245">        PozycjaMagazynowa pozycja = znajdzPozycje(id).orElseThrow(() -&gt; new ValidationException(&quot;Nie znaleziono pozycji&quot;));</span>
+<span class="pc bpc" id="L246" title="1 of 2 branches missed.">        if (czyUzytaWZgloszeniach(id)) {</span>
+<span class="fc" id="L247">            throw new ValidationException(pozycja.nazwa() + &quot;: pozycja jest użyta w zgłoszeniach i nie można jej usunąć. &quot;</span>
+                    + &quot;Ustaw zamiast tego stan na 0.&quot;);
+        }
+<span class="nc" id="L250">        magazyn.remove(pozycja);</span>
+<span class="nc" id="L251">        zapiszIDajPowiadomienie();</span>
+<span class="nc" id="L252">    }</span>
+
+    /** Sztuki zarezerwowane przez OTWARTE zgłoszenia (wszystkie daty razem) - do tabeli magazynu. */
+    public int zarezerwowane(int pozycjaId) {
+<span class="fc" id="L256">        return zgloszenia.stream()</span>
+<span class="fc" id="L257">                .filter(r -&gt; r.getStatus().czyOtwarte())</span>
+<span class="fc" id="L258">                .mapToInt(r -&gt; r.getPrzydzielonaIloscWgPozycji(pozycjaId))</span>
+<span class="fc" id="L259">                .sum();</span>
+    }
+
+    /**
+     * Ile sztuk można jeszcze przydzielić na dany dzień.
+     *  - MIERNIK wraca po zgłoszeniu, więc rywalizują o niego tylko zgłoszenia Z TEGO DNIA,
+     *  - części zamienne i materiały eksploatacyjne się zużywają, więc rywalizuje o nie każde otwarte zgłoszenie.
+     * pomijanyIdZgloszenia = zgłoszenie, które (od nowa) planujemy; jego własny stary przydział się nie liczy.
+     */
+    public int dostepne(int pozycjaId, LocalDate data, int pomijanyIdZgloszenia) {
+<span class="fc" id="L269">        return znajdzPozycje(pozycjaId).map(pozycja -&gt; dostepne(pozycja, data, pomijanyIdZgloszenia)).orElse(0);</span>
+    }
+
+    private int dostepne(PozycjaMagazynowa pozycja, LocalDate data, int pomijanyIdZgloszenia) {
+<span class="fc" id="L273">        int zajete = zgloszenia.stream()</span>
+<span class="pc bpc" id="L274" title="1 of 4 branches missed.">                .filter(r -&gt; r.getId() != pomijanyIdZgloszenia &amp;&amp; r.getStatus().czyOtwarte())</span>
+<span class="fc bfc" id="L275" title="All 4 branches covered.">                .filter(r -&gt; !pozycja.kategoria().czyZwrotna() || r.getPlanowanaDate().map(data::equals).orElse(false))</span>
+<span class="fc" id="L276">                .mapToInt(r -&gt; r.getPrzydzielonaIloscWgPozycji(pozycja.id()))</span>
+<span class="fc" id="L277">                .sum();</span>
+<span class="fc" id="L278">        return pozycja.naStanie() - zajete;</span>
+    }
+
+    /** Największa liczba sztuk, której otwarte zgłoszenia potrzebują w tym samym momencie = najniższy stan, na jaki możemy pozwolić. */
+    private int szczytRezerwacji(PozycjaMagazynowa pozycja) {
+<span class="pc bpc" id="L283" title="1 of 2 branches missed.">        if (!pozycja.kategoria().czyZwrotna()) {</span>
+<span class="fc" id="L284">            return zarezerwowane(pozycja.id());</span>
+        }
+<span class="nc" id="L286">        Map&lt;LocalDate, Integer&gt; naDzien = new HashMap&lt;&gt;();</span>
+<span class="nc bnc" id="L287" title="All 2 branches missed.">        for (ZgloszenieSerwisowe r : zgloszenia) {</span>
+<span class="nc bnc" id="L288" title="All 4 branches missed.">            if (r.getStatus().czyOtwarte() &amp;&amp; r.getPlanowanaDate().isPresent()) {</span>
+<span class="nc" id="L289">                naDzien.merge(r.getPlanowanaDate().get(), r.getPrzydzielonaIloscWgPozycji(pozycja.id()), Integer::sum);</span>
+            }
+<span class="nc" id="L291">        }</span>
+<span class="nc" id="L292">        return naDzien.values().stream().mapToInt(Integer::intValue).max().orElse(0);</span>
+    }
+
+    private boolean czyUzytaWZgloszeniach(int pozycjaId) {
+<span class="pc bpc" id="L296" title="1 of 2 branches missed.">        return zgloszenia.stream().anyMatch(r -&gt; r.getPrzydzielonaIloscWgPozycji(pozycjaId) &gt; 0</span>
+<span class="pc bnc" id="L297" title="All 4 branches missed.">                || r.getRaport().map(rap -&gt; rap.uzytePozycje().stream().anyMatch(q -&gt; q.pozycjaId() == pozycjaId)).orElse(false));</span>
+    }
+
+    private PozycjaMagazynowa utworzPozycje(int id, String nazwa, KategoriaPozycji kategoria, int naStanie)
+            throws ValidationException {
+        try {
+<span class="fc" id="L303">            return new PozycjaMagazynowa(id, nazwa, kategoria, naStanie);</span>
+<span class="fc" id="L304">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L305">            throw new ValidationException(e.getMessage());</span>
+        }
+    }
+
+    private int nastepnyIdPozycji() {
+<span class="fc" id="L310">        return magazyn.stream().mapToInt(PozycjaMagazynowa::id).max().orElse(0) + 1;</span>
+    }
+
+
+    // ===================== zgłoszenia =====================
+
+    public List&lt;ZgloszenieSerwisowe&gt; getZgloszenia() {
+<span class="fc" id="L317">        return List.copyOf(zgloszenia);</span>
+    }
+
+    /** Krok 1-2 procesu: zgłoszenie wpływa, a dyspozytor zapisuje szczegóły. */
+    public ZgloszenieSerwisowe addZgloszenie(TypZgloszenia typ, String klient, String adres, String telefon,
+                                               String sprzet, String opis) throws ValidationException {
+<span class="fc" id="L323">        int id = zgloszenia.stream().mapToInt(ZgloszenieSerwisowe::getId).max().orElse(0) + 1;</span>
+        ZgloszenieSerwisowe r;
+        try {
+<span class="fc" id="L326">            r = new ZgloszenieSerwisowe(id, typ, klient, adres, telefon, sprzet, opis, LocalDate.now(zegar));</span>
+<span class="fc" id="L327">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L328">            throw new ValidationException(e.getMessage());</span>
+<span class="fc" id="L329">        }</span>
+<span class="fc" id="L330">        zgloszenia.add(r);</span>
+<span class="fc" id="L331">        zapiszIDajPowiadomienie();</span>
+<span class="fc" id="L332">        return r;</span>
+    }
+
+    /**
+     * Krok 3: wyślij technika i zarezerwuj rzeczy z magazynu.
+     * Reguły:
+     *  1. zakończonego zgłoszenia nie można przydzielić,
+     *  2. przydzielić można tylko osobę z kontem technika,
+     *  3. data nie może być w przeszłości,
+     *  4. godziny od 1 do 8,
+     *  5. jedna osoba nie może mieć więcej niż 8 zaplanowanych godzin jednego dnia,
+     *  6. rzeczy z magazynu muszą pasować do typu zgłoszenia (zob. TypZgloszenia) i być wolne tego dnia.
+     * Ponowne przydzielenie zastępuje technika, datę i całą listę pozycji.
+     */
+    public void przydziel(int zgloszenieId, int pracownikId, LocalDate data, int godziny, List&lt;IloscPozycji&gt; pozycje)
+            throws ValidationException {
+<span class="fc" id="L348">        ZgloszenieSerwisowe r = znajdzZgloszenie(zgloszenieId);</span>
+<span class="fc" id="L349">        Pracownik s = znajdzPracownika(pracownikId).orElseThrow(() -&gt; new ValidationException(&quot;Wybierz technika&quot;));</span>
+
+<span class="fc bfc" id="L351" title="All 2 branches covered.">        if (!r.getStatus().czyOtwarte()) {</span>
+<span class="fc" id="L352">            throw new ValidationException(&quot;Zgłoszenie nr &quot; + zgloszenieId + &quot; jest już zakończone.&quot;);</span>
+        }
+<span class="fc bfc" id="L354" title="All 2 branches covered.">        if (!regulaTechnika.test(pracownikId)) {</span>
+<span class="fc" id="L355">            throw new ValidationException(s.nazwa() + &quot;: brak konta technika.&quot;);</span>
+        }
+<span class="fc bfc" id="L357" title="All 2 branches covered.">        if (data == null) {</span>
+<span class="fc" id="L358">            throw new ValidationException(&quot;Wybierz datę&quot;);</span>
+        }
+<span class="fc bfc" id="L360" title="All 2 branches covered.">        if (data.isBefore(LocalDate.now(zegar))) {</span>
+<span class="fc" id="L361">            throw new ValidationException(&quot;Data nie może być w przeszłości.&quot;);</span>
+        }
+<span class="fc bfc" id="L363" title="All 4 branches covered.">        if (godziny &lt; 1 || godziny &gt; MAKS_GODZIN_NA_DZIEN) {</span>
+<span class="fc" id="L364">            throw new ValidationException(&quot;Godziny muszą mieścić się między 1 a &quot; + MAKS_GODZIN_NA_DZIEN + &quot;.&quot;);</span>
+        }
+<span class="fc" id="L366">        int juzZaplanowane = planowaneGodziny(pracownikId, data, zgloszenieId);</span>
+<span class="fc bfc" id="L367" title="All 2 branches covered.">        if (juzZaplanowane + godziny &gt; MAKS_GODZIN_NA_DZIEN) {</span>
+<span class="fc" id="L368">            throw new ValidationException(s.nazwa() + &quot; ma już zaplanowane &quot; + juzZaplanowane + &quot; h w dniu &quot;</span>
+                    + data + &quot;. Wolne: &quot; + (MAKS_GODZIN_NA_DZIEN - juzZaplanowane) + &quot; h.&quot;);
+        }
+<span class="fc" id="L371">        List&lt;IloscPozycji&gt; linie = sprawdzPrzydzial(r, data, pozycje);</span>
+
+        // wszystkie reguły spełnione -&gt; dopiero teraz cokolwiek zmieniamy
+<span class="fc" id="L374">        r.przydzielDo(pracownikId, data, godziny);</span>
+<span class="fc" id="L375">        r.ustawPrzydzialPozycji(linie);</span>
+<span class="fc" id="L376">        zapiszIDajPowiadomienie();</span>
+<span class="fc" id="L377">    }</span>
+
+    /** Technik, data oraz zarezerwowane rzeczy zostają zwolnione. */
+    public void cofnijPrzydzial(int zgloszenieId) throws ValidationException {
+<span class="fc" id="L381">        ZgloszenieSerwisowe r = znajdzZgloszenie(zgloszenieId);</span>
+<span class="fc bfc" id="L382" title="All 2 branches covered.">        if (r.getStatus() == StatusZgloszenia.ZAKONCZONE) {</span>
+<span class="fc" id="L383">            throw new ValidationException(&quot;Zakończonemu zgłoszeniu nie można cofnąć przydziału.&quot;);</span>
+        }
+<span class="fc" id="L385">        r.cofnijPrzydzial();</span>
+<span class="fc" id="L386">        zapiszIDajPowiadomienie();</span>
+<span class="fc" id="L387">    }</span>
+
+    /** Krok 4: technik przyjeżdża do klienta. Rozpocząć może tylko przydzielona osoba. */
+    public void rozpocznijPrace(int zgloszenieId, int pracownikId) throws ValidationException {
+<span class="fc" id="L391">        ZgloszenieSerwisowe r = znajdzZgloszenie(zgloszenieId);</span>
+<span class="fc" id="L392">        sprawdzWlasciciela(r, pracownikId);</span>
+<span class="fc bfc" id="L393" title="All 2 branches covered.">        if (r.getStatus() != StatusZgloszenia.PRZYDZIELONE) {</span>
+<span class="fc" id="L394">            throw new ValidationException(&quot;Rozpocząć można tylko przydzielone zgłoszenie.&quot;);</span>
+        }
+<span class="fc" id="L396">        r.ustawStatus(StatusZgloszenia.W_TOKU);</span>
+<span class="fc" id="L397">        zapiszIDajPowiadomienie();</span>
+<span class="fc" id="L398">    }</span>
+
+    /**
+     * Krok 5: technik składa raport - to także kończy zgłoszenie.
+     * Reguły:
+     *  1. tylko przydzielony technik, tylko po &quot;Rozpocznij pracę&quot;,
+     *  2. użyte rzeczy z magazynu muszą pochodzić z przydzielonych i nie więcej niż przydzielono,
+     *  3. tekst i godziny muszą być poprawne (zob. RaportSerwisowy).
+     * Użyte części zamienne i materiały eksploatacyjne opuszczają magazyn; mierniki wracają do magazynu.
+     */
+    public void zlozRaport(int zgloszenieId, int pracownikId, String wykonanePrace, RezultatRaportu rezultat, int przepracowaneGodziny,
+                           List&lt;IloscPozycji&gt; uzytePozycje) throws ValidationException {
+<span class="fc" id="L410">        ZgloszenieSerwisowe r = znajdzZgloszenie(zgloszenieId);</span>
+<span class="fc" id="L411">        sprawdzWlasciciela(r, pracownikId);</span>
+<span class="fc bfc" id="L412" title="All 2 branches covered.">        if (r.getStatus() != StatusZgloszenia.W_TOKU) {</span>
+<span class="fc" id="L413">            throw new ValidationException(&quot;Rozpocznij pracę przed złożeniem raportu.&quot;);</span>
+        }
+<span class="fc" id="L415">        List&lt;IloscPozycji&gt; uzyte = sprawdzUzytePozycje(r, uzytePozycje);</span>
+<span class="fc" id="L416">        RaportSerwisowy raport = utworzRaport(wykonanePrace, rezultat, przepracowaneGodziny, uzyte);</span>
+
+        // wszystkie reguły spełnione -&gt; dopiero teraz cokolwiek zmieniamy
+<span class="fc bfc" id="L419" title="All 2 branches covered.">        for (IloscPozycji q : uzyte) {</span>
+<span class="fc" id="L420">            PozycjaMagazynowa pozycja = znajdzPozycje(q.pozycjaId()).orElseThrow();   // sprawdzUzytePozycje już to znalazło</span>
+<span class="fc bfc" id="L421" title="All 2 branches covered.">            if (!pozycja.kategoria().czyZwrotna()) {</span>
+<span class="fc" id="L422">                magazyn.set(magazyn.indexOf(pozycja), pozycja.zmienStan(pozycja.naStanie() - q.ilosc()));</span>
+            }
+<span class="fc" id="L424">        }</span>
+<span class="fc" id="L425">        r.stworzRaport(raport);</span>
+<span class="fc" id="L426">        r.ustawStatus(StatusZgloszenia.ZAKONCZONE);</span>
+<span class="fc" id="L427">        zapiszIDajPowiadomienie();</span>
+<span class="fc" id="L428">    }</span>
+
+    /**
+     * Dyspozytor poprawia tekst, rezultat i godziny złożonego raportu.
+     * Użytych pozycji nie można edytować: stan magazynu został już o nie pomniejszony.
+     */
+    public void edytujRaport(int zgloszenieId, String wykonanePrace, RezultatRaportu rezultat, int przepracowaneGodziny)
+            throws ValidationException {
+<span class="fc" id="L436">        ZgloszenieSerwisowe r = znajdzZgloszenie(zgloszenieId);</span>
+<span class="fc" id="L437">        RaportSerwisowy stary = r.getRaport()</span>
+<span class="fc" id="L438">                .orElseThrow(() -&gt; new ValidationException(&quot;Zgłoszenie nr &quot; + zgloszenieId + &quot; nie ma jeszcze raportu.&quot;));</span>
+        try {
+<span class="fc" id="L440">            r.stworzRaport(stary.zTekstem(wykonanePrace, rezultat, przepracowaneGodziny));</span>
+<span class="fc" id="L441">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L442">            throw new ValidationException(e.getMessage());</span>
+<span class="fc" id="L443">        }</span>
+<span class="fc" id="L444">        zapiszIDajPowiadomienie();</span>
+<span class="fc" id="L445">    }</span>
+
+    /** Lista &quot;Moja praca&quot;: zgłoszenia jednej osoby, uporządkowane wg planowanej daty = harmonogram pracy. */
+    public List&lt;ZgloszenieSerwisowe&gt; getHarmonogram(int pracownikId) {
+<span class="fc" id="L449">        return zgloszenia.stream()</span>
+<span class="fc" id="L450">                .filter(r -&gt; r.czyPrzydzielonoPracownika(pracownikId))</span>
+<span class="fc" id="L451">                .sorted(Comparator.comparing((ZgloszenieSerwisowe r) -&gt; r.getPlanowanaDate().orElse(LocalDate.MAX))</span>
+<span class="fc" id="L452">                        .thenComparing(ZgloszenieSerwisowe::getId))</span>
+<span class="fc" id="L453">                .toList();</span>
+    }
+
+    /** Do przeglądu dyspozytora: ile zgłoszeń jest na każdym etapie procesu. */
+    public Map&lt;StatusZgloszenia, Long&gt; liczbaWgStatusu() {
+<span class="fc" id="L458">        Map&lt;StatusZgloszenia, Long&gt; liczby = new EnumMap&lt;&gt;(StatusZgloszenia.class);</span>
+<span class="fc bfc" id="L459" title="All 2 branches covered.">        for (StatusZgloszenia status : StatusZgloszenia.values()) {</span>
+<span class="fc" id="L460">            liczby.put(status, 0L);</span>
+        }
+<span class="fc" id="L462">        zgloszenia.forEach(r -&gt; liczby.merge(r.getStatus(), 1L, Long::sum));</span>
+<span class="fc" id="L463">        return liczby;</span>
+    }
+
+
+
+
+    // ===================== pomocnicze =====================
+
+    private void sprawdzWlasciciela(ZgloszenieSerwisowe r, int pracownikId) throws ValidationException {
+<span class="fc bfc" id="L472" title="All 2 branches covered.">        if (!r.czyPrzydzielonoPracownika(pracownikId)) {</span>
+<span class="fc" id="L473">            throw new ValidationException(&quot;Zgłoszenie nr &quot; + r.getId() + &quot; nie jest do Ciebie przydzielone.&quot;);</span>
+        }
+<span class="fc" id="L475">    }</span>
+
+    /** Czy każda pozycja jest dozwolona dla tego typu zgłoszenia i wolna tego dnia? Zwraca sprawdzone linie. */
+    private List&lt;IloscPozycji&gt; sprawdzPrzydzial(ZgloszenieSerwisowe r, LocalDate data, List&lt;IloscPozycji&gt; pozycje)
+            throws ValidationException {
+<span class="fc" id="L480">        List&lt;IloscPozycji&gt; linie = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L481" title="All 2 branches covered.">        for (IloscPozycji q : polaczPozycje(pozycje)) {</span>
+<span class="fc" id="L482">            PozycjaMagazynowa pozycja = znajdzPozycje(q.pozycjaId())</span>
+<span class="fc" id="L483">                    .orElseThrow(() -&gt; new ValidationException(&quot;Nie znaleziono pozycji w magazynie&quot;));</span>
+<span class="fc bfc" id="L484" title="All 2 branches covered.">            if (!r.getTyp().czyTaKategoriaPozycjiJestOK(pozycja.kategoria())) {</span>
+<span class="fc" id="L485">                throw new ValidationException(r.getTyp() + &quot; - dozwolone tylko: &quot;</span>
+<span class="fc" id="L486">                        + r.getTyp().opiszPozycje() + &quot;. &quot; + pozycja.nazwa() + &quot; to: &quot;</span>
+<span class="fc" id="L487">                        + pozycja.kategoria().toString().toLowerCase() + &quot;.&quot;);</span>
+            }
+<span class="fc" id="L489">            int wolne = dostepne(pozycja, data, r.getId());</span>
+<span class="fc bfc" id="L490" title="All 2 branches covered.">            if (q.ilosc() &gt; wolne) {</span>
+<span class="fc" id="L491">                throw new ValidationException(&quot;Za mało: &quot; + pozycja.nazwa() + &quot; w dniu &quot; + data</span>
+<span class="fc" id="L492">                        + &quot;. Wolne: &quot; + Math.max(wolne, 0) + &quot;.&quot;);</span>
+            }
+<span class="fc" id="L494">            linie.add(q);</span>
+<span class="fc" id="L495">        }</span>
+<span class="fc" id="L496">        return linie;</span>
+    }
+
+    private List&lt;IloscPozycji&gt; sprawdzUzytePozycje(ZgloszenieSerwisowe r, List&lt;IloscPozycji&gt; uzyte) throws ValidationException {
+<span class="fc" id="L500">        List&lt;IloscPozycji&gt; linie = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L501" title="All 2 branches covered.">        for (IloscPozycji q : polaczPozycje(uzyte)) {</span>
+<span class="fc" id="L502">            PozycjaMagazynowa pozycja = znajdzPozycje(q.pozycjaId())</span>
+<span class="pc" id="L503">                    .orElseThrow(() -&gt; new ValidationException(&quot;Nie znaleziono pozycji w magazynie&quot;));</span>
+<span class="fc" id="L504">            int przydzielone = r.getPrzydzielonaIloscWgPozycji(pozycja.id());</span>
+<span class="fc bfc" id="L505" title="All 2 branches covered.">            if (q.ilosc() &gt; przydzielone) {</span>
+<span class="fc" id="L506">                throw new ValidationException(pozycja.nazwa() + &quot;: przydzielono tylko &quot; + przydzielone + &quot; szt. do tego zgłoszenia.&quot;);</span>
+            }
+<span class="fc" id="L508">            linie.add(q);</span>
+<span class="fc" id="L509">        }</span>
+<span class="fc" id="L510">        return linie;</span>
+    }
+
+    /** Ta sama pozycja dwa razy na liście = jedna linia z dodanymi ilościami. */
+    private List&lt;IloscPozycji&gt; polaczPozycje(List&lt;IloscPozycji&gt; pozycje) {
+<span class="fc" id="L515">        Map&lt;Integer, Integer&gt; polaczone = new LinkedHashMap&lt;&gt;();</span>
+<span class="pc bpc" id="L516" title="1 of 2 branches missed.">        if (pozycje != null) {</span>
+<span class="fc bfc" id="L517" title="All 2 branches covered.">            for (IloscPozycji q : pozycje) {</span>
+<span class="fc" id="L518">                polaczone.merge(q.pozycjaId(), q.ilosc(), Integer::sum);</span>
+<span class="fc" id="L519">            }</span>
+        }
+<span class="fc" id="L521">        List&lt;IloscPozycji&gt; wynik = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L522">        polaczone.forEach((pozycjaId, ilosc) -&gt; wynik.add(new IloscPozycji(pozycjaId, ilosc)));</span>
+<span class="fc" id="L523">        return wynik;</span>
+    }
+
+    private RaportSerwisowy utworzRaport(String wykonanePrace, RezultatRaportu rezultat, int przepracowaneGodziny,
+                                         List&lt;IloscPozycji&gt; uzyte) throws ValidationException {
+        try {
+<span class="fc" id="L529">            return new RaportSerwisowy(wykonanePrace, rezultat, przepracowaneGodziny, LocalDate.now(zegar), uzyte);</span>
+<span class="fc" id="L530">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L531">            throw new ValidationException(e.getMessage());</span>
+        }
+    }
+
+    private int planowaneGodziny(int pracownikId, LocalDate data, int pomijanyIdZgloszenia) {
+<span class="fc" id="L536">        return zgloszenia.stream()</span>
+<span class="fc bfc" id="L537" title="All 2 branches covered.">                .filter(r -&gt; r.getId() != pomijanyIdZgloszenia)          // ponowne przydzielanie tego samego zgłoszenia</span>
+<span class="pc bpc" id="L538" title="1 of 4 branches missed.">                .filter(r -&gt; r.czyPrzydzielonoPracownika(pracownikId) &amp;&amp; r.getStatus().czyOtwarte())</span>
+<span class="fc" id="L539">                .filter(r -&gt; r.getPlanowanaDate().map(data::equals).orElse(false))</span>
+<span class="fc" id="L540">                .mapToInt(ZgloszenieSerwisowe::getPlanowaneGodziny)</span>
+<span class="fc" id="L541">                .sum();</span>
+    }
+
+    private ZgloszenieSerwisowe znajdzZgloszenie(int id) throws ValidationException {
+<span class="fc" id="L545">        return zgloszenia.stream()</span>
+<span class="fc bfc" id="L546" title="All 2 branches covered.">                .filter(r -&gt; r.getId() == id)</span>
+<span class="fc" id="L547">                .findFirst()</span>
+<span class="fc" id="L548">                .orElseThrow(() -&gt; new ValidationException(&quot;Zgłoszenie nr &quot; + id + &quot; nie znaleziono&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

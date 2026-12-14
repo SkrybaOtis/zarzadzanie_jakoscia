@@ -1,0 +1,4 @@
+--patch-module
+com.example.servicedesk.backend=_
+--add-reads
+com.example.servicedesk.backend=ALL-UNNAMED

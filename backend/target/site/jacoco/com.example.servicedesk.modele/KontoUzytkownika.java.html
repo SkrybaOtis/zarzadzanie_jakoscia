@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>KontoUzytkownika.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">projekt-backend</a> &gt; <a href="index.source.html" class="el_package">com.example.servicedesk.modele</a> &gt; <span class="el_source">KontoUzytkownika.java</span></div><h1>KontoUzytkownika.java</h1><pre class="source lang-java linenums">package com.example.servicedesk.modele;
+
+import java.util.Optional;
+
+/**
+ * Konto logowania. Rekord - czyli aby zmienić hasło, tworzy się nowe KontoUzytkownika z tą samą nazwą użytkownika.
+ *
+ * WAŻNE: nigdy nie przechowujemy samego hasła, tylko jego hash (HasherHasel).
+ *    - Nawet jeśli ktoś skopiuje uzytkownicy.csv, nie odczyta haseł.
+ *
+ * pracownikId łączy konto z pracownikiem (null = brak powiązania).
+ * Technik i dyspozytor MUSZĄ być powiązani - apka musi wiedzieć, kim są
+ * (czyj harmonogram albo imie pokazać).
+ */
+
+public record KontoUzytkownika(String nazwaUzytkownika, String hasloHash, Rola rola, Integer pracownikId) {
+
+<span class="fc" id="L18">    public KontoUzytkownika {</span>
+<span class="pc bpc" id="L19" title="1 of 4 branches missed.">        if (nazwaUzytkownika == null || nazwaUzytkownika.isBlank()) {</span>
+<span class="fc" id="L20">            throw new IllegalArgumentException(&quot;Nazwa użytkownika jest wymagana&quot;);</span>
+        }
+        // R1: nazwa jest przechowywana ZAWSZE małymi literami - &quot;Admin&quot; i &quot;admin&quot; to to samo konto.
+        // Normalizacja w konstruktorze rekordu działa też dla kont wczytanych ze starych plików.
+<span class="fc" id="L24">        nazwaUzytkownika = nazwaUzytkownika.trim().toLowerCase(java.util.Locale.ROOT);</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        if (!nazwaUzytkownika.matches(&quot;[a-z0-9._-]{3,20}&quot;)) {</span>
+<span class="fc" id="L26">            throw new IllegalArgumentException(&quot;Nazwa użytkownika: 3-20 znaków, tylko litery, cyfry oraz . _ -&quot;);</span>
+        }
+<span class="pc bpc" id="L28" title="2 of 4 branches missed.">        if (hasloHash == null || hasloHash.isBlank()) {</span>
+<span class="nc" id="L29">            throw new IllegalArgumentException(&quot;Hasło jest wymagane&quot;);</span>
+        }
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        if (rola == null) {</span>
+<span class="fc" id="L32">            throw new IllegalArgumentException(&quot;Wybierz rolę&quot;);</span>
+        }
+<span class="fc bfc" id="L34" title="All 6 branches covered.">        if ((rola == Rola.TECHNIK || rola == Rola.DYSPOZYTOR) &amp;&amp; pracownikId == null) {</span>
+<span class="fc" id="L35">            throw new IllegalArgumentException(&quot;Konto technika lub dyspozytora musi być powiązane z istniejącym pracownikiem&quot;);</span>
+        }
+<span class="fc" id="L37">    }</span>
+
+    public Optional&lt;Integer&gt; powiazanyPracownikId() {
+<span class="fc" id="L40">        return Optional.ofNullable(pracownikId);</span>
+    }
+
+    public boolean czyAdministrator() {
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">        return rola == Rola.ADMINISTRATOR;</span>
+    }
+
+    /**
+     * Rekord dla funkcji toString domyślnie wypisuje WSZYSTKIE pola - to obejmowałoby hash hasła.
+     * Stąd nadpisanie, żeby hash nigdy nie trafił w niepowołane miejsce np. do logu albo do ComboBoxa.
+     */
+    @Override
+    public String toString() {
+<span class="fc" id="L53">        return nazwaUzytkownika;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

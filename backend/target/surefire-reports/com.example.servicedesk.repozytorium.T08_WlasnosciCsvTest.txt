@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.example.servicedesk.repozytorium.T08_WlasnosciCsvTest
+-------------------------------------------------------------------------------
+Tests run: 511, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.375 s -- in com.example.servicedesk.repozytorium.T08_WlasnosciCsvTest
