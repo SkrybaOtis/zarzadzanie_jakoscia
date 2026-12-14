@@ -5,6 +5,10 @@ przydziela techników i sprzęt z magazynu, technik realizuje zlecenie i składa
 Projekt zaliczeniowy z przedmiotu *Zarządzanie jakością* – pełna dokumentacja jakościowa
 (wymagania, kryteria akceptacji, rejestr ryzyk, plan i wyniki testów, wnioski) jest w osobnym dokumencie.
 
+## Link do prezentacji
+
+Tutaj wstawiam link do prezentacji, gdyby nie chciała się wyświetlać w github: https://canva.link/e1lufcbci4xbqzl
+
 ## Moduły
 
 | Moduł | Zawartość |
